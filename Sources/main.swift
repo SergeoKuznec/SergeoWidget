@@ -147,7 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var editor: EditorPanel?
     var availableUpdate: Update?
     var installingUpdate = false
-    private enum Drawer { case countdown, event, list }
+    private enum Drawer { case countdown, event, list, settings }
     private var drawer = Drawer.countdown   // what the editor window currently holds
     private var countdownSpot = "countdown"   // the button the countdown form came out of
     var reminder: EditorPanel?
@@ -162,6 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                              openCalendar: { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app")) },
                              addEvent: { [weak self] in self?.toggleAddEvent() })
         view.showCountdowns = { [weak self] in self?.toggleList() }
+        view.openSettings = { [weak self] in self?.toggleSettings() }
         let widget = view.background(GeometryReader { g in
             Color.clear
                 .onAppear { [weak self] in self?.resize(g.size) }
@@ -173,7 +174,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         showCountdowns: { [weak self] in self?.toggleList() },
                         addEvent: { [weak self] in self?.toggleAddEvent() },
                         openCalendar: { [weak self] in self?.openCalendarApp() },
-                        closeAlert: { [weak self] in self?.closeDropAlert() })
+                        closeAlert: { [weak self] in self?.closeDropAlert() },
+                        openSettings: { [weak self] in self?.toggleSettings() })
         })
         host.sizingOptions = []
 
@@ -348,6 +350,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func buildMenu() -> NSMenu {
         let menu = NSMenu()
+        add(menu, "Settings…", #selector(showSettings as () -> Void))
+        menu.addItem(.separator())
         let calendars = NSMenu()
         var source = ""
         for c in model.calendars {
@@ -504,6 +508,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func toggleList() {
         if isShowing(.list) { editor?.dismiss() } else { showList() }
+    }
+
+    func toggleSettings() {
+        if isShowing(.settings) { editor?.dismiss() } else { showSettings() }
+    }
+
+    @objc func showSettings() { showSettings(page: 0) }
+
+    private func showSettings(page: Int) {
+        closeDrawers()
+        var view = SettingsView(model: model, page: page)
+        view.close = { [weak self] in self?.editor?.dismiss() }
+        view.testReminder = { [weak self] in self?.editor?.dismiss(); self?.testAlert() }
+        view.checkUpdates = { [weak self] in self?.checkForUpdates(asked: true) }
+        view.quit = { [weak self] in self?.quit() }
+        // These two move the panel itself, so the window comes out again next to it.
+        view.setLook = { [weak self] look in
+            guard let self else { return }
+            self.model.barCompact = look == 2
+            self.model.sidebar = look != 0
+            self.applyMode()
+            self.reopenSettings()
+        }
+        view.setWidth = { [weak self] scale in
+            self?.closeDrawers()
+            self?.model.widthScale = scale
+            self?.reopenSettings()
+        }
+        drawer = .settings
+        editor = openDrawer(view, at: "settings")
+    }
+
+    private func reopenSettings() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.showSettings(page: 0) }
     }
 
     @objc func showList() {
@@ -796,6 +834,20 @@ MainActor.assumeIsolated {
         let renderer = ImageRenderer(content: frames)
         renderer.scale = 1
         let rep = NSBitmapImageRep(cgImage: renderer.cgImage!)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))
+        exit(0)
+    }
+    if let out = option(args, "--snapshot-settings") {
+        _ = NSApplication.shared
+        let model = Model()
+        model.fillDemo()
+        let host = NSHostingView(rootView: SettingsView(model: model, page: Int(option(args, "--page") ?? "") ?? 0))
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        RunLoop.main.run(until: Date().addingTimeInterval(1))
+        let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+        host.cacheDisplay(in: host.bounds, to: rep)
         try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))
         exit(0)
     }

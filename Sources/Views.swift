@@ -15,6 +15,7 @@ struct PanelView: View {
     var openCalendar: () -> Void = {}
     var showCountdowns: () -> Void = {}
     var addEvent: () -> Void = {}
+    var openSettings: () -> Void = {}
     var maxRows = 9
 
     var body: some View {
@@ -22,7 +23,7 @@ struct PanelView: View {
             if model.compactDate {
                 // Shrinks instead of wrapping when the chosen size is wider than the panel.
                 HStack(spacing: 8) {
-                    Color.clear.frame(width: 30, height: 0)   // balances the "+" so the date stays centred
+                    GearSquare(action: openSettings)
                     Text(model.dateStyle.text(model.now))
                         .font(model.dateStyle.font(size: 18 * model.dateScale))
                         .lineLimit(1)
@@ -31,7 +32,7 @@ struct PanelView: View {
                     AddSquare(action: addEvent)
                 }
             } else {
-                MonthView(model: model, addEvent: addEvent)
+                MonthView(model: model, addEvent: addEvent, openSettings: openSettings)
             }
             FadeLine()
             if model.denied {
@@ -98,7 +99,8 @@ struct AddSquare: View {
 
 struct MonthView: View {
     @ObservedObject var model: Model
-    var addEvent: () -> Void = {}
+    var addEvent: () -> Void
+    var openSettings: () -> Void = {}
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
     var body: some View {
@@ -108,6 +110,7 @@ struct MonthView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .onTapGesture { model.monthOffset = 0 }
                 Spacer()
+                GearSquare(action: openSettings)
                 AddSquare(action: addEvent)
                 arrow("chevron.left", -1)
                 arrow("chevron.right", 1)

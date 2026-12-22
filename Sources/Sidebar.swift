@@ -9,6 +9,7 @@ struct SidebarView: View {
     var addEvent: () -> Void = {}
     var openCalendar: () -> Void = {}
     var closeAlert: () -> Void = {}
+    var openSettings: () -> Void = {}
 
     static func thin(compact: Bool) -> CGFloat { compact ? 40 : 64 }
     private var thin: CGFloat { Self.thin(compact: model.barCompact) }
@@ -154,7 +155,7 @@ struct SidebarView: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                Color.clear.frame(width: 30, height: 0)
+                GearSquare(action: openSettings)
                 Text(model.dateStyle.text(model.now))
                     .font(model.dateStyle.font(size: 18 * model.dateScale))
                     .lineLimit(1)

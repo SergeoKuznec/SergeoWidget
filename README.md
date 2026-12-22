@@ -20,6 +20,7 @@ A calendar and countdown panel for the macOS desktop, or a small drop on the lef
 - Any number of countdowns. The nearest one is in its own square; a pop-up appears when one reaches zero.
 - Pop-ups for Calendar alerts.
 - Panel colour (right-click → *Panel colour*): the standard dark blue, black, graphite, navy, blue, green, burgundy, purple, and three glasses.
+- Settings window (the gear next to **+**, or right-click → *Settings…*): all options with square switches; it stays open while you change them.
 - Battery level of the Mac and of connected accessories.
 - Three looks (right-click → *Look*):
   - *Desktop widget*: sits on the desktop, drag it where you like.
