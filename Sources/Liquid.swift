@@ -61,7 +61,7 @@ struct Liquid: ViewModifier, Animatable {
         set { progress = newValue }
     }
 
-    private let ink = Color(red: 0.09, green: 0.10, blue: 0.13)
+    private var ink: Color { PanelColor.current.flat }
 
     func body(content: Content) -> some View {
         let p = min(max(progress, 0), 1)

@@ -2,7 +2,7 @@ import SwiftUI
 
 // Pieces shared by the two forms that slide out of the panel.
 
-let fieldFill = Color.white.opacity(0.08)
+let fieldFill = Color.primary.opacity(0.08)
 
 /// Dark rounded background every form sits on.
 struct FormBackground: ViewModifier {
@@ -12,10 +12,10 @@ struct FormBackground: ViewModifier {
         content
             .padding(16)
             .frame(width: width)
-            .background(RoundedRectangle(cornerRadius: 22).fill(Color(red: 0.09, green: 0.10, blue: 0.13).opacity(0.97)))
-            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.white.opacity(0.10)))
-            .foregroundStyle(.white)
-            .environment(\.colorScheme, .dark)
+            .background(PanelBackground(color: .current))
+            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.primary.opacity(0.10)))
+            .foregroundStyle(PanelColor.current.text)
+            .environment(\.colorScheme, PanelColor.current.scheme)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -29,7 +29,7 @@ struct FormHeader: View {
             Text(title).font(.system(size: 16, weight: .semibold))
             Spacer()
             Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).opacity(0.7)
-                .frame(width: 24, height: 24).background(Circle().fill(Color.white.opacity(0.1)))
+                .frame(width: 24, height: 24).background(Circle().fill(Color.primary.opacity(0.1)))
                 .contentShape(Circle()).onTapGesture(perform: close)
         }
     }
@@ -81,7 +81,7 @@ struct MiniMonth: View {
                 let today = cal.isDateInToday(day)
                 return AnyView(Text("\(cal.component(.day, from: day))")
                     .font(.system(size: 12, weight: selected || today ? .bold : .regular)).monospacedDigit()
-                    .foregroundStyle(selected ? Color.black : today ? accent : .white)
+                    .foregroundStyle(selected ? Color.black : today ? accent : Color.primary)
                     .frame(width: 26, height: 22)
                     .background(RoundedRectangle(cornerRadius: 7).fill(selected ? accent : .clear))
                     .opacity(cal.isDate(day, equalTo: first, toGranularity: .month) ? 1 : 0.28)
@@ -161,7 +161,7 @@ struct TimeStepper: View {
         }
         .padding(.leading, 8).padding(.trailing, 3).padding(.vertical, 3)
         .background(RoundedRectangle(cornerRadius: 9).fill(fieldFill))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.white.opacity(editing ? 0.5 : 0), lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.primary.opacity(editing ? 0.5 : 0), lineWidth: 1.5))
         .contentShape(Rectangle())
         .onTapGesture { focus = unit }
     }

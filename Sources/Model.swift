@@ -64,6 +64,7 @@ final class Model: ObservableObject {
     @Published var compactDate = Model.flag("compactDate", false) { didSet { UserDefaults.standard.set(compactDate, forKey: "compactDate"); monthOffset = 0 } }
     @Published var showBatteries = Model.flag("showBatteries", true) { didSet { UserDefaults.standard.set(showBatteries, forKey: "showBatteries") } }
     @Published var batteryScale = UserDefaults.standard.object(forKey: "batteryScale") as? Double ?? 1.5 { didSet { UserDefaults.standard.set(batteryScale, forKey: "batteryScale") } }
+    @Published var panelColor = PanelColor.current { didSet { UserDefaults.standard.set(panelColor.rawValue, forKey: "panelColor") } }
     @Published var batteryColor = BatteryColor(rawValue: UserDefaults.standard.string(forKey: "batteryColor") ?? "") ?? .mint { didSet { UserDefaults.standard.set(batteryColor.rawValue, forKey: "batteryColor") } }
     // The old on/off "wide" option becomes ×1.5.
     @Published var widthScale = UserDefaults.standard.object(forKey: "widthScale") as? Double ?? (Model.flag("wide", false) ? 1.5 : 1) { didSet { UserDefaults.standard.set(widthScale, forKey: "widthScale") } }

@@ -79,7 +79,7 @@ struct AddEventForm: View {
                 AnyView(chip(alerts[i].0, on: alert == i) { alert = i }.padding(.horizontal, 2)) })
             if let error { Text(error).font(.system(size: 12)).foregroundStyle(.orange) }
             HStack {
-                FormButton(text: "Cancel", fill: Color.white.opacity(0.1), ink: .white, action: close)
+                FormButton(text: "Cancel", fill: Color.primary.opacity(0.1), ink: .primary, action: close)
                 Spacer()
                 FormButton(text: "Add", fill: accent, ink: .black, action: commit)
             }
@@ -126,7 +126,7 @@ struct AddEventForm: View {
 
     private func chip(_ text: String, on: Bool, action: @escaping () -> Void) -> some View {
         Text(text).font(.system(size: 12, weight: on ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
-            .foregroundStyle(on ? Color.black : .white)
+            .foregroundStyle(on ? Color.black : Color.primary)
             .padding(.horizontal, 10).padding(.vertical, 5)
             .frame(maxWidth: text == "All day" ? nil : .infinity)
             .background(RoundedRectangle(cornerRadius: 8).fill(on ? accent : fieldFill))

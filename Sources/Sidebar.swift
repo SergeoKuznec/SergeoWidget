@@ -20,13 +20,13 @@ struct SidebarView: View {
         Group {
             if model.barCompact { drop } else { bar }
         }
-        .foregroundStyle(.white)
-        .environment(\.colorScheme, .dark)
+        .foregroundStyle(model.panelColor.text)
+        .environment(\.colorScheme, model.panelColor.scheme)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .coordinateSpace(name: "panel")
     }
 
-    private var ink: Color { Color(red: 0.09, green: 0.10, blue: 0.13).opacity(0.95) }
+    private var ink: Color { model.panelColor.flat }
 
     private var bar: some View {
         let shape = UnevenRoundedRectangle(bottomTrailingRadius: 18, topTrailingRadius: 18)
@@ -35,9 +35,9 @@ struct SidebarView: View {
             details.opacity(model.barOpen ? 1 : 0).allowsHitTesting(model.barOpen)
         }
         .frame(width: model.barOpen ? Self.wide : thin, height: height, alignment: .topLeading)
-        .background(shape.fill(ink))
+        .background(PanelBackground(color: model.panelColor, leading: 0, trailing: 18))
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Color.white.opacity(0.10)))
+        .overlay(shape.strokeBorder(Color.primary.opacity(0.10)))
         .animation(.easeInOut(duration: 0.3), value: model.barOpen)
     }
 
@@ -48,7 +48,7 @@ struct SidebarView: View {
         let shape = Morph(open: out ? 1 : 0, swell: model.barNear || out ? 1 : 0, target: alert?.size)
         return ZStack(alignment: .leading) {
             shape.fill(ink)
-            shape.stroke(Color.white.opacity(0.14))
+            shape.stroke(Color.primary.opacity(0.14))
             details
                 .opacity(model.barOpen ? 1 : 0)
                 .animation(.easeInOut(duration: 0.18).delay(model.barOpen ? 0.25 : 0), value: model.barOpen)
@@ -118,7 +118,7 @@ struct SidebarView: View {
             VStack(alignment: .leading, spacing: 1) {
                 if !e.allDay {
                     Text(fmt(e.start, "HH:mm")).font(.system(size: 11, weight: .bold)).monospacedDigit()
-                        .foregroundStyle(now ? accent : .white)
+                        .foregroundStyle(now ? accent : Color.primary)
                 }
                 Text(e.title).font(.system(size: 9.5)).opacity(0.85)
                     .lineLimit(e.allDay ? 3 : 2).truncationMode(.tail)
@@ -134,7 +134,7 @@ struct SidebarView: View {
     private func square(_ fraction: Double, color: Color, icon: String, label: String) -> some View {
         VStack(spacing: 1) {
             ZStack {
-                SquareGauge(radius: 8).stroke(Color.white.opacity(0.14), lineWidth: 2.5)
+                SquareGauge(radius: 8).stroke(Color.primary.opacity(0.14), lineWidth: 2.5)
                 SquareGauge(radius: 8).trim(from: 0, to: fraction).stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 Image(systemName: icon).font(.system(size: 12))
             }

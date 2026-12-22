@@ -19,6 +19,7 @@ A calendar and countdown panel for the macOS desktop, or a small drop on the lef
 - New events from the **+** button, with an alert.
 - Any number of countdowns. The nearest one is in its own square; a pop-up appears when one reaches zero.
 - Pop-ups for Calendar alerts.
+- Panel colour (right-click → *Panel colour*): the standard dark blue, black, graphite, navy, blue, green, burgundy, purple, and three glasses.
 - Battery level of the Mac and of connected accessories.
 - Three looks (right-click → *Look*):
   - *Desktop widget*: sits on the desktop, drag it where you like.
@@ -37,13 +38,19 @@ cd SergeoWidget
 
 The app goes to `~/Applications`. Allow calendar access when it asks. *Launch at login* is in the right-click menu.
 
-Without an "Apple Development" certificate the build is signed ad hoc, and macOS may ask for calendar access again after each rebuild.
+Without a code signing certificate named *SergeoWidget Release* the build is signed ad hoc, and macOS may ask for calendar access again after each rebuild or update.
 
 The battery levels of accessories come from a private macOS function, so they may stop working in a future macOS.
 
+## Updates
+
+Right-click → *Check for updates*. A new version is installed only after you click *Update*, and only if it carries the project's signature.
+
+To publish a release: raise the version in `Info.plist`, run `./release.sh`, and attach `SergeoWidget-X.Y.zip` and its `.sig` from `releases/` to a GitHub release tagged `vX.Y`. The signing key stays in the maintainer's keychain (`swift tools/release-sign.swift keygen` creates it once; its public half goes into `Sources/Updater.swift`).
+
 ## Privacy
 
-Everything stays on your Mac: the app makes no network connections. Countdowns and settings are kept in the app's preferences.
+Your events, countdowns and settings stay on your Mac. The only network connection is the update check: shortly after launch and every six hours the app asks GitHub for the latest release (right-click → *Check for updates automatically* turns it off).
 
 ## License
 

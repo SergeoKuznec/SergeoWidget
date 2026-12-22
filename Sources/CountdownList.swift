@@ -41,12 +41,12 @@ struct CountdownList: View {
                 HStack {
                     Text(fmt(c.date, "d MMM yyyy, HH:mm")).opacity(0.55)
                     Spacer(minLength: 4)
-                    Text(done ? "done" : c.left(model.now)).fontWeight(.semibold).foregroundStyle(done ? Color.white.opacity(0.5) : accent)
+                    Text(done ? "done" : c.left(model.now)).fontWeight(.semibold).foregroundStyle(done ? Color.primary.opacity(0.5) : accent)
                 }
                 .font(.system(size: 11)).monospacedDigit()
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.14))
+                        Capsule().fill(Color.primary.opacity(0.14))
                         Capsule().fill(accent).frame(width: g.size.width * c.passed(model.now))
                     }
                 }

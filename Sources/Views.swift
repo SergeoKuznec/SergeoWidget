@@ -52,10 +52,10 @@ struct PanelView: View {
         .frame(width: model.width)
         .fixedSize(horizontal: false, vertical: true)
         // Own solid background: stays dark over any wallpaper and behind any window.
-        .background(RoundedRectangle(cornerRadius: 22).fill(Color(red: 0.09, green: 0.10, blue: 0.13).opacity(0.93)))
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.white.opacity(0.10)))
-        .foregroundStyle(.white)
-        .environment(\.colorScheme, .dark)
+        .background(PanelBackground(color: model.panelColor))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.primary.opacity(0.10)))
+        .foregroundStyle(model.panelColor.text)
+        .environment(\.colorScheme, model.panelColor.scheme)
         .offset(y: model.lifted ? -Model.lift : 0)
         .animation(.timingCurve(0.45, 0, 0.55, 1, duration: model.liftDuration), value: model.lifted)
         .padding(.top, Model.lift)   // room to rise into
@@ -85,7 +85,7 @@ struct AddSquare: View {
 
     var body: some View {
         ZStack {
-            SquareGauge(radius: 8).stroke(Color.white.opacity(0.14), lineWidth: 2.5)
+            SquareGauge(radius: 8).stroke(Color.primary.opacity(0.14), lineWidth: 2.5)
             Image(systemName: "plus").font(.system(size: 13, weight: .semibold))
         }
         .frame(width: 30, height: 30)
@@ -133,7 +133,7 @@ struct MonthView: View {
         return VStack(spacing: 1) {
             Text("\(cal.component(.day, from: day))")
                 .font(.system(size: 12, weight: today ? .bold : .regular)).monospacedDigit()
-                .foregroundStyle(weekend && !today ? Color(red: 1, green: 0.55, blue: 0.52) : .white)
+                .foregroundStyle(today ? .white : weekend ? Color(red: 1, green: 0.55, blue: 0.52) : Color.primary)
                 .frame(width: 24, height: 22)
                 .background(Circle().fill(today ? Color.red : .clear))
                 .overlay(Circle().strokeBorder(target ? Color(red: 0.62, green: 0.55, blue: 1) : .clear, lineWidth: 1.5))
@@ -242,7 +242,7 @@ struct AgendaView: View {
         }
         .padding(.vertical, 5).padding(.horizontal, 7)
         .frame(maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 9).fill(Color.white.opacity(0.07)))
+        .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.07)))
     }
 
     /// The bar follows the colour chosen for the batteries.
@@ -273,7 +273,7 @@ struct AgendaView: View {
     private func segment(_ fraction: Double, first: Bool, last: Bool) -> some View {
         GeometryReader { g in
             ZStack(alignment: .top) {
-                Color.white.opacity(0.14)
+                Color.primary.opacity(0.14)
                 barColor.frame(height: g.size.height * fraction)
             }
             .overlay(alignment: .top) {
@@ -326,14 +326,14 @@ struct AgendaView: View {
         }
         .padding(.vertical, 5).padding(.horizontal, 7)
         .fixedSize(horizontal: false, vertical: true)
-        .background(RoundedRectangle(cornerRadius: 9).fill(Color.white.opacity(0.07)))
+        .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.07)))
     }
 }
 
 /// Horizontal separator: clear in the middle, fading out to nothing at both ends.
 struct FadeLine: View {
     var body: some View {
-        LinearGradient(colors: [.white.opacity(0), .white.opacity(0.7), .white.opacity(0)],
+        LinearGradient(colors: [.primary.opacity(0), .primary.opacity(0.7), .primary.opacity(0)],
                        startPoint: .leading, endPoint: .trailing)
             .frame(height: 1)
     }
@@ -379,7 +379,7 @@ struct BatteryRow: View {
             ForEach(devices) { d in
                 VStack(spacing: 2 * k) {
                     ZStack {
-                        SquareGauge(radius: 7 * k).stroke(Color.white.opacity(0.14), lineWidth: 2.5 * k)
+                        SquareGauge(radius: 7 * k).stroke(Color.primary.opacity(0.14), lineWidth: 2.5 * k)
                         SquareGauge(radius: 7 * k).trim(from: 0, to: Double(d.percent) / 100)
                             .stroke(d.percent <= 20 ? Color.red : color, style: StrokeStyle(lineWidth: 2.5 * k, lineCap: .round))
                         Image(systemName: d.icon).font(.system(size: 11 * k))
@@ -410,7 +410,7 @@ struct BatteryRow: View {
         let gauge = SquareGauge(radius: 7 * k)
         return VStack(spacing: 2 * k) {
             ZStack {
-                gauge.stroke(Color.white.opacity(0.14), lineWidth: 2.5 * k)
+                gauge.stroke(Color.primary.opacity(0.14), lineWidth: 2.5 * k)
                 Group {
                     gauge.trim(from: 0, to: passed).stroke(color, style: StrokeStyle(lineWidth: 2.5 * k, lineCap: .round))
                     if countdown != nil {
@@ -496,7 +496,7 @@ struct CountdownEditor: View {
                 TimeStepper(date: $date)
             }
             HStack {
-                FormButton(text: existing == nil ? "Cancel" : "Remove", fill: Color.white.opacity(0.1), ink: .white) {
+                FormButton(text: existing == nil ? "Cancel" : "Remove", fill: Color.primary.opacity(0.1), ink: .primary) {
                     if existing == nil { close() } else { save(nil) }
                 }
                 Spacer()
@@ -507,7 +507,7 @@ struct CountdownEditor: View {
         .onAppear { month = date; nameFocused = true }
     }
 
-    private var box: some View { RoundedRectangle(cornerRadius: 9).fill(Color.white.opacity(0.08)) }
+    private var box: some View { RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.08)) }
 
     private func commit() {
         let t = title.trimmingCharacters(in: .whitespaces)

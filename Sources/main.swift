@@ -145,6 +145,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = Model()
     var panel: DragPanel!
     var editor: EditorPanel?
+    var availableUpdate: Update?
+    var installingUpdate = false
     private enum Drawer { case countdown, event, list }
     private var drawer = Drawer.countdown   // what the editor window currently holds
     private var countdownSpot = "countdown"   // the button the countdown form came out of
@@ -154,6 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastCheck = Date()
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        scheduleUpdateChecks()
         var view = PanelView(model: model,
                              editCountdown: { [weak self] in self?.toggleCountdown() },
                              openCalendar: { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app")) },
@@ -421,6 +424,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         menu.addItem(withTitle: "Battery and bar colour", action: nil, keyEquivalent: "").submenu = colors
+        let panels = NSMenu()
+        for color in PanelColor.allCases {
+            let item = add(panels, color.title, #selector(setPanelColor(_:)))
+            item.representedObject = color.rawValue
+            item.state = model.panelColor == color ? .on : .off
+            item.image = NSImage(size: NSSize(width: 10, height: 10), flipped: false) { rect in
+                color.swatch.setFill()
+                NSBezierPath(roundedRect: rect, xRadius: 3, yRadius: 3).fill()
+                return true
+            }
+        }
+        menu.addItem(withTitle: "Panel colour", action: nil, keyEquivalent: "").submenu = panels
         menu.addItem(.separator())
         add(menu, "Reminder pop-ups", #selector(toggleAlerts)).state = model.showAlerts ? .on : .off
         add(menu, "Reminder sound", #selector(toggleAlertSound)).state = model.alertSound ? .on : .off
@@ -431,6 +446,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add(menu, "Open Calendar", #selector(openCalendarApp))
         menu.addItem(.separator())
         add(menu, "Launch at login", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(.separator())
+        addUpdateItems(to: menu)
         add(menu, "Quit", #selector(quit))
         return menu
     }
@@ -449,6 +466,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func toggleCompact() { model.compactDate.toggle() }
     @objc func setBatteryScale(_ item: NSMenuItem) { model.batteryScale = item.representedObject as! Double }
     @objc func setBatteryColor(_ item: NSMenuItem) { model.batteryColor = BatteryColor(rawValue: item.representedObject as! String)! }
+    @objc func setPanelColor(_ item: NSMenuItem) {
+        closeDrawers()
+        model.panelColor = PanelColor(rawValue: item.representedObject as! String)!
+    }
     @objc func setWidthScale(_ item: NSMenuItem) { model.widthScale = item.representedObject as! Double }
     @objc func setLook(_ item: NSMenuItem) {
         let look = item.representedObject as! Int
@@ -704,7 +725,7 @@ MainActor.assumeIsolated {
         // Demo data only: renders the panel to a PNG without calendar access.
         _ = NSApplication.shared
         // Argument domain lives in memory only: a snapshot never changes the saved options.
-        UserDefaults.standard.setVolatileDomain(["compactDate": args.contains("--compact"), "showTomorrow": true, "showLater": true, "showBatteries": true, "dateStyle": option(args, "--style") ?? "standard", "dateScale": Double(option(args, "--date-scale") ?? "") ?? 1, "widthScale": args.contains("--wide") ? 1.5 : 1.0, "batteryColor": "mint", "batteryScale": args.contains("--large") ? 2.0 : args.contains("--small") ? 1.0 : 1.5],
+        UserDefaults.standard.setVolatileDomain(["compactDate": args.contains("--compact"), "showTomorrow": true, "showLater": true, "showBatteries": true, "dateStyle": option(args, "--style") ?? "standard", "dateScale": Double(option(args, "--date-scale") ?? "") ?? 1, "widthScale": args.contains("--wide") ? 1.5 : 1.0, "panelColor": option(args, "--panel-color") ?? "standard", "batteryColor": "mint", "batteryScale": args.contains("--large") ? 2.0 : args.contains("--small") ? 1.0 : 1.5],
                                                 forName: UserDefaults.argumentDomain)
         let model = Model()
         model.fillDemo()

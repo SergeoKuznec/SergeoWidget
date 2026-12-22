@@ -36,7 +36,7 @@ struct AlertCard: View {
             .fixedSize(horizontal: false, vertical: true)
             GeometryReader { g in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.14))
+                    Capsule().fill(Color.primary.opacity(0.14))
                     Capsule().fill(accent).frame(width: g.size.width * progress)
                     Circle().fill(accent).overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
                         .frame(width: 9, height: 9).offset(x: (g.size.width - 9) * progress)
@@ -46,10 +46,10 @@ struct AlertCard: View {
         }
         .padding(16)
         .frame(width: width)
-        .background(RoundedRectangle(cornerRadius: 22).fill(Color(red: 0.09, green: 0.10, blue: 0.13).opacity(bare ? 0 : 0.97)))
+        .background(PanelBackground(color: .current).opacity(bare ? 0 : 1))
         .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(accent.opacity(bare ? 0 : 0.5)))
-        .foregroundStyle(.white)
-        .environment(\.colorScheme, .dark)
+        .foregroundStyle(PanelColor.current.text)
+        .environment(\.colorScheme, PanelColor.current.scheme)
         .fixedSize(horizontal: false, vertical: true)
         .contentShape(Rectangle())
         .onTapGesture(perform: close)
