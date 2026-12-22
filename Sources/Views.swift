@@ -44,6 +44,7 @@ struct PanelView: View {
                 AgendaView(model: model, maxRows: maxRows).onTapGesture(count: 2, perform: openCalendar)
             }
             FadeLine()
+            if model.showShelf { ShelfView(model: model, width: model.width - 32) }
             BatteryRow(devices: model.showBatteries ? model.devices : [], scale: model.batteryScale,
                        color: Color(nsColor: model.batteryColor.nsColor), available: model.width - 32,
                        countdown: model.countdown, now: model.now, editCountdown: editCountdown,

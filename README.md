@@ -21,6 +21,7 @@ A calendar and countdown panel for the macOS desktop, or a small drop on the lef
 - Pop-ups for Calendar alerts.
 - Panel colour (right-click → *Panel colour*): the standard dark blue, black, graphite, navy, blue, green, burgundy, purple, and three glasses.
 - Settings window (the gear next to **+**, or right-click → *Settings…*): all options with square switches; it stays open while you change them.
+- File shelf above the batteries: drop files on it, open the destination, drag the header or the box to move or copy them all there (*Copy* / *Move*). Switch it off in *Settings → View*.
 - Battery level of the Mac and of connected accessories.
 - Three looks (right-click → *Look*):
   - *Desktop widget*: sits on the desktop, drag it where you like.

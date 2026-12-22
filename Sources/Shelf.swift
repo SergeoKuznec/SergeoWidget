@@ -1,0 +1,122 @@
+import AppKit
+import SwiftUI
+
+/// A temporary place for files: drop them in, open the destination, drag them all out at once.
+/// Only the paths are kept; the files stay where they are until they are dropped somewhere.
+struct ShelfView: View {
+    @ObservedObject var model: Model
+    let width: CGFloat
+
+    private var accent: Color { Color(nsColor: model.batteryColor.nsColor) }
+    @State private var targeted = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(model.shelf.isEmpty ? "FILES" : "FILES · \(model.shelf.count)")
+                    .font(.system(size: 11, weight: .semibold)).opacity(0.55)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(dragHandle)
+                choice("Copy", on: !model.shelfMoves) { model.shelfMoves = false }
+                choice("Move", on: model.shelfMoves) { model.shelfMoves = true }
+                if !model.shelf.isEmpty {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).opacity(0.6)
+                        .frame(width: 20, height: 20).contentShape(Rectangle())
+                        .onTapGesture { model.shelf = [] }
+                        .help("Empty the shelf (the files are not touched)")
+                }
+            }
+            contents
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(targeted ? 0.16 : 0.07)))
+                .overlay(RoundedRectangle(cornerRadius: 9)
+                    .strokeBorder(targeted ? accent : Color.primary.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: model.shelf.isEmpty ? [4, 3] : [])))
+                .overlay(dragHandle)
+        }
+        .contentShape(Rectangle())
+        .dropDestination(for: URL.self) { urls, _ in
+            model.addToShelf(urls)
+            return true
+        } isTargeted: { targeted = $0 }
+    }
+
+    @ViewBuilder private var contents: some View {
+        if model.shelf.isEmpty {
+            Text("Drop files here").font(.system(size: 12)).opacity(0.45)
+        } else {
+            let fit = max(1, Int((width - 50) / 40))
+            HStack(spacing: 6) {
+                ForEach(model.shelf.prefix(fit), id: \.self) { url in
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                        .resizable().frame(width: 34, height: 34).help(url.lastPathComponent)
+                }
+                if model.shelf.count > fit {
+                    Text("+\(model.shelf.count - fit)").font(.system(size: 12, weight: .semibold)).opacity(0.7)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8)
+        }
+    }
+
+    private var dragHandle: some View {
+        ShelfDrag(urls: model.shelf, moves: model.shelfMoves) { model.shelf = [] }
+    }
+
+    private func choice(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Text(title).font(.system(size: 11, weight: .medium))
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .foregroundStyle(on ? Color.black : Color.primary)
+            .background(RoundedRectangle(cornerRadius: 6).fill(on ? accent : Color.primary.opacity(0.08)))
+            .contentShape(Rectangle())
+            .onTapGesture(perform: action)
+    }
+}
+
+struct ShelfDrag: NSViewRepresentable {
+    let urls: [URL]
+    let moves: Bool
+    let movedAway: () -> Void
+
+    func makeNSView(context: Context) -> ShelfDragView { ShelfDragView() }
+
+    func updateNSView(_ view: ShelfDragView, context: Context) {
+        view.urls = urls
+        view.moves = moves
+        view.movedAway = movedAway
+    }
+}
+
+/// SwiftUI can drag out one item only; this drags the whole shelf.
+final class ShelfDragView: NSView, NSDraggingSource {
+    var urls: [URL] = []
+    var moves = false
+    var movedAway: () -> Void = {}
+    private var down: NSPoint?
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { down = event.locationInWindow }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let down, hypot(event.locationInWindow.x - down.x, event.locationInWindow.y - down.y) > 3 else { return }
+        self.down = nil
+        let here = convert(event.locationInWindow, from: nil)
+        let items = urls.filter { FileManager.default.fileExists(atPath: $0.path) }.enumerated().map { i, url in
+            let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+            let shift = CGFloat(min(i, 6)) * 4
+            item.setDraggingFrame(NSRect(x: here.x - 16 + shift, y: here.y - 16 - shift, width: 32, height: 32),
+                                  contents: NSWorkspace.shared.icon(forFile: url.path))
+            return item
+        }
+        if !items.isEmpty { beginDraggingSession(with: items, event: event, source: self) }
+    }
+
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        moves ? [.move, .generic] : .copy
+    }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        // Dropped back on the panel itself: nothing has moved.
+        if moves && operation != [] && window?.frame.contains(screenPoint) != true { movedAway() }
+    }
+}

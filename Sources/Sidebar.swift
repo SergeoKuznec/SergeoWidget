@@ -177,11 +177,12 @@ struct SidebarView: View {
             // The list gets whatever height is left; the rest is cut off at its bottom.
             Color.clear
                 .overlay(alignment: .top) {
-                    AgendaView(model: model, maxRows: max(4, Int((height - 230) / 52)))
+                    AgendaView(model: model, maxRows: max(4, Int((height - (model.showShelf ? 320 : 230)) / 52)))
                         .onTapGesture(count: 2, perform: openCalendar)
                 }
                 .clipped()
             FadeLine()
+            if model.showShelf { ShelfView(model: model, width: Self.wide - 32) }
             BatteryRow(devices: model.showBatteries ? model.devices : [], scale: model.batteryScale,
                        color: accent, available: Self.wide - 32, countdown: model.countdown, now: model.now,
                        editCountdown: editCountdown, showCountdowns: showCountdowns)

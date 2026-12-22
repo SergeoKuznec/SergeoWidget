@@ -74,6 +74,7 @@ struct SettingsView: View {
         row("Show tomorrow", model.showTomorrow) { model.showTomorrow.toggle() }
         row("Show later days", model.showLater) { model.showLater.toggle() }
         row("Device batteries", model.showBatteries) { model.showBatteries.toggle() }
+        row("File shelf", model.showShelf) { model.showShelf.toggle() }
         heading("Battery size")
         chips([("Small", 1.0), ("Medium", 1.5), ("Large", 2.0)], selected: model.batteryScale) { model.batteryScale = $0 }
     }

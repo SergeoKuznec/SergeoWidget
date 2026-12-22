@@ -25,7 +25,8 @@ final class DragPanel: NSPanel {
             onMenu(event)
             return
         case .leftMouseDown:
-            grab = event.locationInWindow
+            // A drag that starts on the file shelf takes the files, not the panel.
+            grab = contentView?.hitTest(event.locationInWindow) is ShelfDragView ? nil : event.locationInWindow
             dragging = false
         case .leftMouseDragged:
             guard let grab, canDrag else { break }
@@ -411,6 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.state = model.widthScale == scale ? .on : .off
         }
         menu.addItem(withTitle: "Panel width", action: nil, keyEquivalent: "").submenu = widths
+        add(menu, "File shelf", #selector(toggleShelf)).state = model.showShelf ? .on : .off
         add(menu, "Device batteries", #selector(toggleBatteries)).state = model.showBatteries ? .on : .off
         let sizes = NSMenu()
         for (title, scale) in [("Small", 1.0), ("Medium", 1.5), ("Large", 2.0)] {
@@ -486,6 +488,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc func toggleAlerts() { model.showAlerts.toggle() }
     @objc func toggleAlertSound() { model.alertSound.toggle() }
+    @objc func toggleShelf() { model.showShelf.toggle() }
     @objc func toggleBatteries() { model.showBatteries.toggle() }
 
     @discardableResult
@@ -856,6 +859,22 @@ MainActor.assumeIsolated {
         let model = Model()
         model.fillDemo()
         let host = NSHostingView(rootView: SettingsView(model: model, page: Int(option(args, "--page") ?? "") ?? 0))
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        RunLoop.main.run(until: Date().addingTimeInterval(1))
+        let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))
+        exit(0)
+    }
+    if let out = option(args, "--snapshot-shelf") {
+        _ = NSApplication.shared
+        UserDefaults.standard.setVolatileDomain(["shelf": ["/System/Applications/Calendar.app", "/System/Applications/Notes.app", "/System/Library/CoreServices/Finder.app"]],
+                                                forName: UserDefaults.argumentDomain)
+        let model = Model()
+        let host = NSHostingView(rootView: ShelfView(model: model, width: 330).padding(16).frame(width: 362)
+            .background(PanelColor.standard.solid).foregroundStyle(.white).environment(\.colorScheme, .dark))
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host
