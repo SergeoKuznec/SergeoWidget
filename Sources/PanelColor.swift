@@ -38,17 +38,15 @@ enum PanelColor: String, CaseIterable {
     private var tintOpacity: Double {
         switch self {
         case .standard: 0.93
-        case .glass: 0.6
-        case .glassEdge: 0.32
-        case .glassWhite: 0.42
+        case .glass, .glassEdge, .glassWhite: 0.8   // frosted: what is behind shows only as a soft blur
         default: 1
         }
     }
 
     var solid: Color { Color(.sRGB, red: rgb.0, green: rgb.1, blue: rgb.2, opacity: 1) }
     var tint: Color { solid.opacity(tintOpacity) }
-    /// For shapes that cannot have a blur behind them (the flowing drop): dense enough to stay readable.
-    var flat: Color { solid.opacity(isGlass ? 0.82 : tintOpacity) }
+    /// For the flowing shapes; a blur is laid behind them separately where there is one.
+    var flat: Color { tint }
     var text: Color { isLight ? Color(white: 0.08) : .white }
     var scheme: ColorScheme { isLight ? .light : .dark }
 
@@ -68,6 +66,9 @@ struct Blur: NSViewRepresentable {
     let light: Bool
     let leading: CGFloat
     let trailing: CGFloat
+    /// Any other outline, drawn at the view's full size; then the corner radii are not used.
+    var outline: ((CGRect) -> Path)?
+    var size = CGSize.zero
 
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
@@ -79,10 +80,20 @@ struct Blur: NSViewRepresentable {
     }
 
     func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        if outline != nil { view.maskImage = mask() }
         view.appearance = NSAppearance(named: light ? .vibrantLight : .vibrantDark)
     }
 
     private func mask() -> NSImage {
+        if let outline, size.width > 0, size.height > 0 {
+            return NSImage(size: size, flipped: true) { rect in
+                guard let context = NSGraphicsContext.current?.cgContext else { return false }
+                context.addPath(outline(rect).cgPath)
+                context.setFillColor(NSColor.black.cgColor)
+                context.fillPath()
+                return true
+            }
+        }
         let side = 2 * max(leading, trailing) + 1
         let shape = UnevenRoundedRectangle(topLeadingRadius: leading, bottomLeadingRadius: leading,
                                            bottomTrailingRadius: trailing, topTrailingRadius: trailing)

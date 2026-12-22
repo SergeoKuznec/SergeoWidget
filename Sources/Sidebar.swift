@@ -36,8 +36,8 @@ struct SidebarView: View {
             details.opacity(model.barOpen ? 1 : 0).allowsHitTesting(model.barOpen)
         }
         .frame(width: model.barOpen ? Self.wide : thin, height: height, alignment: .topLeading)
-        .background(PanelBackground(color: model.panelColor, leading: 0, trailing: 18))
         .clipShape(shape)
+        .background(PanelBackground(color: model.panelColor, leading: 0, trailing: 18))
         .overlay(shape.strokeBorder(Color.primary.opacity(0.10)))
         .animation(.easeInOut(duration: 0.3), value: model.barOpen)
     }
@@ -47,7 +47,17 @@ struct SidebarView: View {
         let alert = model.dropAlert
         let out = model.barOpen || model.dropAlertOut
         let shape = Morph(open: out ? 1 : 0, swell: model.barNear || out ? 1 : 0, target: alert?.size)
+        let target = alert?.size
         return ZStack(alignment: .leading) {
+            // Frosted glass under the opened drop; it follows in once the drop has flowed out.
+            if model.panelColor.isGlass {
+                Blur(light: model.panelColor.isLight, leading: 0, trailing: 0,
+                     outline: { Morph(open: 1, swell: 1, target: target).path(in: $0) },
+                     size: CGSize(width: Self.wide, height: height))
+                    .opacity(out ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.18).delay(out ? 0.3 : 0), value: out)
+                    .allowsHitTesting(false)
+            }
             shape.fill(ink)
             shape.stroke(Color.primary.opacity(0.14))
             details
