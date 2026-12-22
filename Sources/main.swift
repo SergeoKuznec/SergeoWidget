@@ -222,6 +222,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--countdowns") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.showList() }
         }
+        if CommandLine.arguments.contains("--settings") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.showSettings() }
+        }
         if CommandLine.arguments.contains("--new-event") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.newEvent() }
         }
@@ -602,10 +605,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         w.isOpaque = false
         w.backgroundColor = .clear
         w.hasShadow = false
-        w.level = .floating
+        // One step above the side bar, so a click on the bar never puts the window behind it.
+        w.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
         w.isReleasedWhenClosed = false
         w.hidesOnDeactivate = false
         w.onDismiss = { [weak self] in self?.setLifted(false, duration: EditorPanel.closeTime) }
+        // From the side bar the window comes out to the right of the opened panel, never over it: open it first,
+        // whatever state it was in (the pointer may be elsewhere, or the bar just changed its look).
+        if model.sidebar && takesKeyboard {
+            let s = barScreen
+            panel.setFrame(NSRect(x: s.minX, y: s.minY, width: SidebarView.wide, height: s.height), display: true)
+            panel.ignoresMouseEvents = false
+            awaySince = nil
+            model.barOpen = true
+            model.barNear = true
+        }
         let screen = (panel.screen ?? NSScreen.screens[0]).visibleFrame
         // What is visible of the panel: the window minus its empty strip on top, raised.
         let lift = model.sidebar ? 0 : Model.lift

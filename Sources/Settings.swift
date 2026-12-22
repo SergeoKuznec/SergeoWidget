@@ -114,13 +114,21 @@ struct SettingsView: View {
         }
     }
 
+    /// Grouped by account, so that calendars with the same name can be told apart.
     @ViewBuilder private var calendars: some View {
-        ForEach(model.calendars, id: \.calendarIdentifier) { c in
-            HStack(spacing: 8) {
-                RoundedRectangle(cornerRadius: 3).fill(Color(nsColor: c.color ?? .systemBlue)).frame(width: 10, height: 10)
-                row(c.title, !model.hiddenCalendars.contains(c.calendarIdentifier)) {
-                    model.toggleCalendar(c.calendarIdentifier)
-                    changes += 1
+        let all = model.calendars
+        let accounts = all.map(\.source.sourceIdentifier).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        ForEach(accounts, id: \.self) { account in
+            let own = all.filter { $0.source.sourceIdentifier == account }
+            heading(own.first?.source.title ?? "", uppercase: false)
+                .padding(.top, account == accounts.first ? 0 : 6)
+            ForEach(own, id: \.calendarIdentifier) { c in
+                HStack(spacing: 8) {
+                    RoundedRectangle(cornerRadius: 3).fill(Color(nsColor: c.color ?? .systemBlue)).frame(width: 10, height: 10)
+                    row(c.title, !model.hiddenCalendars.contains(c.calendarIdentifier)) {
+                        model.toggleCalendar(c.calendarIdentifier)
+                        changes += 1
+                    }
                 }
             }
         }
@@ -147,8 +155,8 @@ struct SettingsView: View {
         Text("Version \(Updater.currentVersion ?? "")").font(.system(size: 11)).opacity(0.5)
     }
 
-    private func heading(_ text: String) -> some View {
-        Text(text.uppercased()).font(.system(size: 11, weight: .semibold)).opacity(0.55)
+    private func heading(_ text: String, uppercase: Bool = true) -> some View {
+        Text(uppercase ? text.uppercased() : text).font(.system(size: 11, weight: .semibold)).opacity(0.55).lineLimit(1)
     }
 
     private func row(_ title: String, _ on: Bool, toggle: @escaping () -> Void) -> some View {
