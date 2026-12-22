@@ -254,8 +254,8 @@ struct AgendaView: View {
             ForEach(Array(events.enumerated()), id: \.element.id) { i, e in
                 let last = i == events.count - 1
                 let next = last ? e.end : events[i + 1].start
-                HStack(spacing: 7) {
-                    Color.clear.frame(width: 5, height: 0)
+                HStack(spacing: 5) {
+                    Color.clear.frame(width: 9, height: 0)
                     card(e).opacity(e.end <= model.now ? 0.45 : 1)
                 }
                 .padding(.bottom, last ? 0 : 5)
@@ -276,15 +276,17 @@ struct AgendaView: View {
                 Color.primary.opacity(0.14)
                 barColor.frame(height: g.size.height * fraction)
             }
+            .frame(width: 5)
+            .frame(maxWidth: .infinity)
             .overlay(alignment: .top) {
-                // Overlay: the wider dot must not widen the bar itself.
+                // The column is as wide as the dot: anything reaching outside it can be cut off on screen.
                 if fraction > 0 && fraction < 1 {
                     Circle().fill(barColor).overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
                         .frame(width: 9, height: 9).offset(y: g.size.height * fraction - 4.5)
                 }
             }
         }
-        .frame(width: 5)
+        .frame(width: 9)
     }
 
     private func card(_ e: Event) -> some View {
