@@ -20,7 +20,7 @@ struct ShelfView: View {
                 choice("Copy", on: !model.shelfMoves) { model.shelfMoves = false }
                 choice("Move", on: model.shelfMoves) { model.shelfMoves = true }
                 if !model.shelf.isEmpty {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).opacity(0.6)
+                    Image(systemName: "trash").font(.system(size: 11, weight: .semibold)).opacity(0.6)
                         .frame(width: 20, height: 20).contentShape(Rectangle())
                         .onTapGesture { model.shelf = [] }
                         .help("Empty the shelf (the files are not touched)")
@@ -70,6 +70,22 @@ struct ShelfView: View {
             .background(RoundedRectangle(cornerRadius: 6).fill(on ? accent : Color.primary.opacity(0.08)))
             .contentShape(Rectangle())
             .onTapGesture(perform: action)
+    }
+}
+
+/// The shelf on its own, flowing out of the drop while files are dragged to the screen's edge.
+struct ShelfCard: View {
+    @ObservedObject var model: Model
+    let close: () -> Void
+    static let size = CGSize(width: 320, height: 150)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            FormHeader(title: "File shelf", close: close)
+            ShelfView(model: model, width: Self.size.width - 32)
+        }
+        .padding(16)
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .top)
     }
 }
 

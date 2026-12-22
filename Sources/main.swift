@@ -272,6 +272,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var barScreen: NSRect { (panel.screen ?? NSScreen.screens[0]).visibleFrame }
     private var awaySince: Date?
+    private var idleDrag = NSPasteboard(name: .drag).changeCount
+    private var shelfAway: Date?
+
+    /// The small shelf: comes out when files are dragged to the drop, without opening the whole panel.
+    /// True while it is out and the usual hover must stay quiet.
+    private func checkShelf(_ mouse: NSPoint) -> Bool {
+        let pressed = NSEvent.pressedMouseButtons & 1 != 0
+        let pasteboard = NSPasteboard(name: .drag)
+        if !pressed { idleDrag = pasteboard.changeCount }
+        guard model.showShelf, model.barCompact, !model.barOpen, editor?.isVisible != true else {
+            model.shelfCard = false
+            return false
+        }
+        let s = barScreen
+        if !model.shelfCard {
+            // Something new on the drag pasteboard with the button down: files are being carried.
+            let carrying = pressed && pasteboard.changeCount != idleDrag && pasteboard.types?.contains(.fileURL) == true
+            guard carrying, NSRect(x: s.minX - 2, y: s.midY - 160, width: 120, height: 320).contains(mouse) else { return false }
+            model.shelfShape = true
+            model.shelfCard = true
+            shelfAway = nil
+        }
+        let size = ShelfCard.size
+        let inside = NSRect(x: s.minX - 2, y: s.midY - size.height / 2, width: size.width, height: size.height)
+            .insetBy(dx: 0, dy: -20).contains(mouse)
+        panel.ignoresMouseEvents = !inside
+        if inside || pressed {
+            shelfAway = nil
+        } else if let since = shelfAway {
+            // Left alone it goes away by itself: at once when empty, after a while when it holds files.
+            if Date().timeIntervalSince(since) > (model.shelf.isEmpty ? 0.6 : 6) { model.shelfCard = false }
+        } else {
+            shelfAway = Date()
+        }
+        return true
+    }
 
     private func placeBar() {
         let s = barScreen
@@ -287,6 +323,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         closeDrawers()
         model.barOpen = false
         model.barNear = false
+        model.shelfCard = false
+        model.shelfShape = false
         model.dropAlert = nil
         model.dropAlertOut = false
         panel.ignoresMouseEvents = false   // the side bar decides again in placeBar
@@ -305,6 +343,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func checkHover() {
         guard model.sidebar else { return }
         let mouse = NSEvent.mouseLocation
+        if model.shelfShape && !model.shelfCard && model.barCompact && !model.barOpen && !panel.ignoresMouseEvents && model.dropAlert == nil {
+            panel.ignoresMouseEvents = true
+        }
+        if model.dropAlert == nil {
+            let wasOut = model.shelfCard
+            if checkShelf(mouse) { return }
+            if wasOut { panel.ignoresMouseEvents = model.barCompact && !model.barOpen }
+        }
         if let alert = model.dropAlert {
             // Only the notification itself takes clicks, and the panel stays closed under it.
             let s = barScreen
@@ -328,6 +374,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let s = barScreen
             panel.setFrame(NSRect(x: s.minX, y: s.minY, width: SidebarView.wide, height: s.height), display: true)
             panel.ignoresMouseEvents = false
+            model.shelfShape = false
             model.barOpen = true
             model.barNear = true
         } else if model.barOpen && !inside && !busy {
@@ -879,6 +926,25 @@ MainActor.assumeIsolated {
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host
         RunLoop.main.run(until: Date().addingTimeInterval(1))
+        let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))
+        exit(0)
+    }
+    if let out = option(args, "--snapshot-shelfcard") {
+        _ = NSApplication.shared
+        UserDefaults.standard.setVolatileDomain(["shelf": ["/System/Applications/Calendar.app", "/System/Applications/Notes.app"], "showShelf": true, "panelColor": "standard"],
+                                                forName: UserDefaults.argumentDomain)
+        let model = Model()
+        model.barCompact = true
+        model.shelfShape = true
+        model.shelfCard = true
+        let host = NSHostingView(rootView: SidebarView(model: model, height: 320).frame(width: SidebarView.wide, height: 320)
+            .background(Color(red: 0.55, green: 0.65, blue: 0.8)))
+        host.frame = NSRect(x: 0, y: 0, width: SidebarView.wide, height: 320)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        RunLoop.main.run(until: Date().addingTimeInterval(2))
         let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
         host.cacheDisplay(in: host.bounds, to: rep)
         try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))

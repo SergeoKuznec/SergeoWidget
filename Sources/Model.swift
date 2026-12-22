@@ -86,6 +86,8 @@ final class Model: ObservableObject {
     @Published var alertSound = Model.flag("alertSound", true) { didSet { UserDefaults.standard.set(alertSound, forKey: "alertSound") } }
     @Published var sidebar = Model.flag("sidebar", false) { didSet { UserDefaults.standard.set(sidebar, forKey: "sidebar") } }
     @Published var barCompact = Model.flag("barCompact", false) { didSet { UserDefaults.standard.set(barCompact, forKey: "barCompact") } }
+    @Published var shelfCard = false    // the small file shelf has flowed out of the drop
+    @Published var shelfShape = false   // the drop's shape is that card's, also while it flows back
     @Published var barOpen = false
     // A notification that the compact bar's drop turns into.
     struct DropAlert {

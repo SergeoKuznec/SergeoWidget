@@ -45,9 +45,10 @@ struct SidebarView: View {
     /// Compact look: a drop in the middle of the edge; the panel flows out of it.
     private var drop: some View {
         let alert = model.dropAlert
-        let out = model.barOpen || model.dropAlertOut
-        let shape = Morph(open: out ? 1 : 0, swell: model.barNear || out ? 1 : 0, target: alert?.size)
-        let target = alert?.size
+        let out = model.barOpen || model.dropAlertOut || model.shelfCard
+        let card = model.shelfShape && !model.barOpen ? ShelfCard.size : nil
+        let shape = Morph(open: out ? 1 : 0, swell: model.barNear || out ? 1 : 0, target: alert?.size ?? card)
+        let target = alert?.size ?? card
         return ZStack(alignment: .leading) {
             // Frosted glass under the opened drop; it follows in once the drop has flowed out.
             if model.panelColor.isGlass {
@@ -65,9 +66,23 @@ struct SidebarView: View {
                 .animation(.easeInOut(duration: 0.18).delay(model.barOpen ? 0.25 : 0), value: model.barOpen)
                 .allowsHitTesting(model.barOpen)
                 .clipShape(shape)
-            Circle().fill(accent).frame(width: model.barNear ? 8 : 6, height: model.barNear ? 8 : 6)
-                .offset(x: model.barNear ? 9 : 4)
-                .opacity(out ? 0 : 1)
+            Group {
+                // With files waiting on the shelf the drop tells how many.
+                if model.showShelf && !model.shelf.isEmpty {
+                    Text("\(model.shelf.count)").font(.system(size: 10, weight: .bold)).foregroundStyle(accent)
+                        .fixedSize().frame(width: 14)
+                } else {
+                    Circle().fill(accent).frame(width: model.barNear ? 8 : 6, height: model.barNear ? 8 : 6)
+                }
+            }
+            .offset(x: model.barNear ? 9 : 2)
+            .opacity(out ? 0 : 1)
+            if model.shelfShape && !model.barOpen {
+                ShelfCard(model: model) { model.shelfCard = false }
+                    .opacity(model.shelfCard ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.18).delay(model.shelfCard ? 0.25 : 0), value: model.shelfCard)
+                    .allowsHitTesting(model.shelfCard)
+            }
             if let alert {
                 // The drop itself has become the notification.
                 AlertCard(event: alert.event, width: alert.size.width, accent: accent,
@@ -80,6 +95,7 @@ struct SidebarView: View {
         .frame(width: Self.wide, height: height, alignment: .leading)
         .animation(.easeInOut(duration: 0.42), value: model.barOpen)
         .animation(.easeInOut(duration: 0.55), value: model.dropAlertOut)
+        .animation(.easeInOut(duration: 0.42), value: model.shelfCard)
         .animation(.spring(response: 0.35, dampingFraction: 0.6), value: model.barNear)
     }
 
