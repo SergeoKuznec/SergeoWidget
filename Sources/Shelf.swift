@@ -14,13 +14,13 @@ struct ShelfView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text(model.shelf.isEmpty ? "FILES" : "FILES · \(model.shelf.count)")
-                    .font(.system(size: 11, weight: .semibold)).opacity(0.55)
+                    .font(.system(size: 11, weight: .semibold)).opacity(PanelColor.faded(0.55))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(dragHandle)
                 choice("Copy", on: !model.shelfMoves) { model.shelfMoves = false }
                 choice("Move", on: model.shelfMoves) { model.shelfMoves = true }
                 if !model.shelf.isEmpty {
-                    Image(systemName: "trash").font(.system(size: 11, weight: .semibold)).opacity(0.6)
+                    Image(systemName: "trash").font(.system(size: 11, weight: .semibold)).opacity(PanelColor.faded(0.6))
                         .frame(width: 20, height: 20).contentShape(Rectangle())
                         .onTapGesture { model.shelf = [] }
                         .help("Empty the shelf (the files are not touched)")
@@ -42,12 +42,12 @@ struct ShelfView: View {
 
     @ViewBuilder private var contents: some View {
         if model.shelf.isEmpty {
-            Text("Drop files here").font(.system(size: 12)).opacity(0.45)
+            Text("Drop files here").font(.system(size: 12)).opacity(PanelColor.faded(0.45))
         } else {
             let fit = max(1, Int((width - 50) / 40))
             HStack(spacing: 6) {
                 ForEach(model.shelf.prefix(fit), id: \.self) { url in
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                    Image(nsImage: AppList.icon(url.path))
                         .resizable().frame(width: 34, height: 34).help(url.lastPathComponent)
                 }
                 if model.shelf.count > fit {

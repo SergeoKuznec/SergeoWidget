@@ -10,6 +10,7 @@ struct SidebarView: View {
     var openCalendar: () -> Void = {}
     var closeAlert: () -> Void = {}
     var openSettings: () -> Void = {}
+    var addApp: () -> Void = {}
 
     static func thin(compact: Bool) -> CGFloat { compact ? 40 : 64 }
     private var thin: CGFloat { Self.thin(compact: model.barCompact) }
@@ -117,7 +118,7 @@ struct SidebarView: View {
         let shown = Array(today.filter { !dropped.contains($0.id) }.prefix(fit))
         return VStack(spacing: 14) {
             VStack(spacing: 0) {
-                Text(fmt(model.now, "EEE").uppercased()).font(.system(size: 9, weight: .semibold)).opacity(0.55)
+                Text(fmt(model.now, "EEE").uppercased()).font(.system(size: 9, weight: .semibold)).opacity(PanelColor.faded(0.55))
                 Text(fmt(model.now, "d")).font(.system(size: 22, weight: .bold, design: .rounded))
                 Text(fmt(model.now, "MMM").uppercased()).font(.system(size: 9, weight: .semibold)).foregroundStyle(accent)
             }
@@ -154,7 +155,7 @@ struct SidebarView: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 5).padding(.trailing, 3)
-        .opacity(!e.allDay && e.end <= model.now ? 0.4 : 1)
+        .opacity(!e.allDay && e.end <= model.now ? PanelColor.faded(0.4) : 1)
         .help(e.title)
     }
 
@@ -193,10 +194,11 @@ struct SidebarView: View {
             // The list gets whatever height is left; the rest is cut off at its bottom.
             Color.clear
                 .overlay(alignment: .top) {
-                    AgendaView(model: model, maxRows: max(4, Int((height - (model.showShelf ? 320 : 230)) / 52)))
+                    AgendaView(model: model, maxRows: max(4, Int((height - (model.showShelf ? 320 : 230) - (model.showApps ? CGFloat(AppsRow.rows(model.apps.count)) * 66 + 10 : 0)) / 52)))
                         .onTapGesture(count: 2, perform: openCalendar)
                 }
                 .clipped()
+            if model.showApps { AppsRow(model: model, add: addApp) }
             FadeLine()
             if model.showShelf { ShelfView(model: model, width: Self.wide - 32) }
             BatteryRow(devices: model.showBatteries ? model.devices : [], scale: model.batteryScale,

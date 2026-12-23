@@ -38,7 +38,8 @@ enum PanelColor: String, CaseIterable {
     private var tintOpacity: Double {
         switch self {
         case .standard: 0.93
-        case .glass, .glassEdge, .glassWhite: 0.8   // frosted: what is behind shows only as a soft blur
+        case .glass: 0.6   // the same as SergeoStat's bar, so the two look alike side by side
+        case .glassEdge, .glassWhite: 0.8
         default: 1
         }
     }
@@ -49,6 +50,8 @@ enum PanelColor: String, CaseIterable {
     var flat: Color { tint }
     var text: Color { isLight ? Color(white: 0.08) : .white }
     var scheme: ColorScheme { isLight ? .light : .dark }
+    /// Faint text on a white panel reads much weaker than on a dark one, so there it is made stronger.
+    static func faded(_ opacity: Double) -> Double { current.isLight ? min(1, opacity + 0.25) : opacity }
 
     /// Menu sample; the glasses show see-through.
     var swatch: NSColor {

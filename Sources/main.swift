@@ -148,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var editor: EditorPanel?
     var availableUpdate: Update?
     var installingUpdate = false
-    private enum Drawer { case countdown, event, list, settings }
+    private enum Drawer { case countdown, event, list, settings, apps }
     private var drawer = Drawer.countdown   // what the editor window currently holds
     private var countdownSpot = "countdown"   // the button the countdown form came out of
     var reminder: EditorPanel?
@@ -164,6 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                              addEvent: { [weak self] in self?.toggleAddEvent() })
         view.showCountdowns = { [weak self] in self?.toggleList() }
         view.openSettings = { [weak self] in self?.toggleSettings() }
+        view.addApp = { [weak self] in self?.toggleApps() }
         let widget = view.background(GeometryReader { g in
             Color.clear
                 .onAppear { [weak self] in self?.resize(g.size) }
@@ -176,7 +177,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         addEvent: { [weak self] in self?.toggleAddEvent() },
                         openCalendar: { [weak self] in self?.openCalendarApp() },
                         closeAlert: { [weak self] in self?.closeDropAlert() },
-                        openSettings: { [weak self] in self?.toggleSettings() })
+                        openSettings: { [weak self] in self?.toggleSettings() },
+                        addApp: { [weak self] in self?.toggleApps() })
         })
         host.sizingOptions = []
 
@@ -459,6 +461,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.state = model.widthScale == scale ? .on : .off
         }
         menu.addItem(withTitle: "Panel width", action: nil, keyEquivalent: "").submenu = widths
+        add(menu, "Application row", #selector(toggleAppRow)).state = model.showApps ? .on : .off
         add(menu, "File shelf", #selector(toggleShelf)).state = model.showShelf ? .on : .off
         add(menu, "Device batteries", #selector(toggleBatteries)).state = model.showBatteries ? .on : .off
         let sizes = NSMenu()
@@ -535,6 +538,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc func toggleAlerts() { model.showAlerts.toggle() }
     @objc func toggleAlertSound() { model.alertSound.toggle() }
+    @objc func toggleAppRow() { model.showApps.toggle() }
     @objc func toggleShelf() { model.showShelf.toggle() }
     @objc func toggleBatteries() { model.showBatteries.toggle() }
 
@@ -563,6 +567,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if isShowing(.list) { editor?.dismiss() } else { showList() }
     }
 
+    func toggleApps() {
+        if isShowing(.apps) { editor?.dismiss() } else { showApps() }
+    }
+
+    /// `back`: the list was opened from the settings, which return once it is closed.
+    private func showApps(back: Bool = false) {
+        closeDrawers()
+        let picker = AppPicker(model: model, close: { [weak self] in
+            self?.editor?.dismiss()
+            if back {
+                DispatchQueue.main.asyncAfter(deadline: .now() + EditorPanel.closeTime + 0.05) { self?.showSettings(page: 4) }
+            }
+        })
+        drawer = .apps
+        editor = openDrawer(picker, at: "apps")
+    }
+
     func toggleSettings() {
         if isShowing(.settings) { editor?.dismiss() } else { showSettings() }
     }
@@ -576,6 +597,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         view.testReminder = { [weak self] in self?.editor?.dismiss(); self?.testAlert() }
         view.checkUpdates = { [weak self] in self?.checkForUpdates(asked: true) }
         view.quit = { [weak self] in self?.quit() }
+        view.addApp = { [weak self] in self?.showApps(back: true) }
         // These two move the panel itself, so the window comes out again next to it.
         view.setLook = { [weak self] look in
             guard let self else { return }
@@ -942,6 +964,26 @@ MainActor.assumeIsolated {
         let host = NSHostingView(rootView: SidebarView(model: model, height: 320).frame(width: SidebarView.wide, height: 320)
             .background(Color(red: 0.55, green: 0.65, blue: 0.8)))
         host.frame = NSRect(x: 0, y: 0, width: SidebarView.wide, height: 320)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        RunLoop.main.run(until: Date().addingTimeInterval(2))
+        let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))
+        exit(0)
+    }
+    if let out = option(args, "--snapshot-apps") {
+        _ = NSApplication.shared
+        UserDefaults.standard.setVolatileDomain(["apps": ["Calendar", "Notes", "Mail", "Maps", "Music", "Photos"].map { "/System/Applications/\($0).app" }, "panelColor": "standard"],
+                                                forName: UserDefaults.argumentDomain)
+        let model = Model()
+        let both = VStack(spacing: 16) {
+            AppsRow(model: model).frame(width: 330).padding(16).background(PanelColor.standard.solid)
+                .foregroundStyle(.white).environment(\.colorScheme, .dark)
+            SettingsView(model: model, page: 4)
+        }
+        let host = NSHostingView(rootView: both)
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host
         RunLoop.main.run(until: Date().addingTimeInterval(2))

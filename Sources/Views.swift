@@ -16,6 +16,7 @@ struct PanelView: View {
     var showCountdowns: () -> Void = {}
     var addEvent: () -> Void = {}
     var openSettings: () -> Void = {}
+    var addApp: () -> Void = {}
     var maxRows = 9
 
     var body: some View {
@@ -43,6 +44,7 @@ struct PanelView: View {
             } else {
                 AgendaView(model: model, maxRows: maxRows).onTapGesture(count: 2, perform: openCalendar)
             }
+            if model.showApps { AppsRow(model: model, add: addApp) }
             FadeLine()
             if model.showShelf { ShelfView(model: model, width: model.width - 32) }
             BatteryRow(devices: model.showBatteries ? model.devices : [], scale: model.batteryScale,
@@ -117,7 +119,7 @@ struct MonthView: View {
                 arrow("chevron.right", 1)
             }
             LazyVGridCompat(columns: 7, items: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map { AnyView(
-                Text($0).font(.system(size: 10, weight: .medium)).opacity(0.45)) })
+                Text($0).font(.system(size: 10, weight: .medium)).opacity(PanelColor.faded(0.45))) })
             LazyVGridCompat(columns: 7, items: model.gridDays.map { AnyView(cell($0)) })
         }
     }
@@ -209,12 +211,12 @@ struct AgendaView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if days.isEmpty {
-                Text("No upcoming events").font(.system(size: 12)).opacity(0.55)
+                Text("No upcoming events").font(.system(size: 12)).opacity(PanelColor.faded(0.55))
             }
             ForEach(days) { day in
                 let isToday = model.cal.isDate(day.date, inSameDayAs: model.now)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(title(day.date)).font(.system(size: 11, weight: .semibold)).opacity(0.55)
+                    Text(title(day.date)).font(.system(size: 11, weight: .semibold)).opacity(PanelColor.faded(0.55))
                     allDay(day.holidays)
                     if isToday {
                         timeline(day.timed)
@@ -260,7 +262,7 @@ struct AgendaView: View {
                 let next = last ? e.end : events[i + 1].start
                 HStack(spacing: 5) {
                     Color.clear.frame(width: 9, height: 0)
-                    card(e).opacity(e.end <= model.now ? 0.45 : 1)
+                    card(e).opacity(e.end <= model.now ? PanelColor.faded(0.45) : 1)
                 }
                 .padding(.bottom, last ? 0 : 5)
                 .overlay(alignment: .leading) { segment(progress(e.start, next), first: i == 0, last: last) }
@@ -319,14 +321,14 @@ struct AgendaView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
                 if let s = subtitle, !s.isEmpty {
-                    Text(s.replacingOccurrences(of: "\n", with: ", ")).font(.system(size: 11)).opacity(0.55).lineLimit(1)
+                    Text(s.replacingOccurrences(of: "\n", with: ", ")).font(.system(size: 11)).opacity(PanelColor.faded(0.55)).lineLimit(1)
                 }
                 if let note { Text(note).font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange) }
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 1) {
                 Text(time).font(.system(size: 12)).opacity(0.85)
-                if let until { Text(until).font(.system(size: 11)).opacity(0.45) }
+                if let until { Text(until).font(.system(size: 11)).opacity(PanelColor.faded(0.45)) }
             }
             .monospacedDigit()
         }
@@ -484,7 +486,7 @@ struct CountdownEditor: View {
                     Image(systemName: "gift").foregroundStyle(accent)
                     Text(picking ? "Back to calendar" : "Holidays and birthdays").font(.system(size: 13))
                     Spacer()
-                    Image(systemName: picking ? "chevron.up" : "chevron.down").font(.system(size: 11)).opacity(0.6)
+                    Image(systemName: picking ? "chevron.up" : "chevron.down").font(.system(size: 11)).opacity(PanelColor.faded(0.6))
                 }
                 .padding(.horizontal, 10).padding(.vertical, 8)
                 .background(box)
@@ -533,7 +535,7 @@ struct CountdownEditor: View {
                     HStack {
                         Text(holidays[i].title).font(.system(size: 12, weight: .medium)).lineLimit(1)
                         Spacer(minLength: 6)
-                        Text(fmt(holidays[i].date, "d MMM")).font(.system(size: 11)).opacity(0.55)
+                        Text(fmt(holidays[i].date, "d MMM")).font(.system(size: 11)).opacity(PanelColor.faded(0.55))
                     }
                     .padding(.horizontal, 9).padding(.vertical, 6)
                     .background(box)

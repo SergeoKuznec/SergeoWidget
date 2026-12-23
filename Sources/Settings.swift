@@ -32,17 +32,17 @@ struct SettingsView: View {
     var checkUpdates: () -> Void = {}
     var quit: () -> Void = {}
     var close: () -> Void = {}
+    var addApp: () -> Void = {}
     @State var page = 0
     @State private var changes = 0   // redraws what the model does not publish
 
-    static let size = CGSize(width: 340, height: 440)
+    static let size = CGSize(width: 400, height: 460)
     private var accent: Color { Color(nsColor: model.batteryColor.nsColor) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             FormHeader(title: "Settings", close: close)
-            chips(["View", "Date", "Colours", "Calendars", "More"].enumerated().map { ($0.element, $0.offset) },
-                  selected: page) { page = $0 }
+            tabs(["View", "Date", "Colours", "Calendars", "Apps", "More"])
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 10) {
                     switch page {
@@ -50,6 +50,7 @@ struct SettingsView: View {
                     case 1: date
                     case 2: colours
                     case 3: calendars
+                    case 4: apps
                     default: more
                     }
                 }
@@ -135,6 +136,34 @@ struct SettingsView: View {
         }
     }
 
+    @ViewBuilder private var apps: some View {
+        row("Application row", model.showApps) { model.showApps.toggle() }
+        heading("Programs \(model.apps.count) of \(AppsRow.places)")
+        ForEach(Array(model.apps.enumerated()), id: \.element) { i, path in
+            HStack(spacing: 8) {
+                Image(nsImage: AppList.icon(path)).resizable().frame(width: 28, height: 28)
+                Text(AppList.name(path)).font(.system(size: 13)).lineLimit(1)
+                Spacer(minLength: 8)
+                small("chevron.up", enabled: i > 0) { model.apps.swapAt(i, i - 1) }
+                small("chevron.down", enabled: i < model.apps.count - 1) { model.apps.swapAt(i, i + 1) }
+                small("trash", enabled: true) { model.apps.remove(at: i) }
+            }
+        }
+        if model.apps.count < AppsRow.places {
+            chip("+ Add application", on: false, action: addApp)
+        }
+        Text("The second row appears with the sixth program.").font(.system(size: 11)).opacity(PanelColor.faded(0.5))
+    }
+
+    private func small(_ icon: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Image(systemName: icon).font(.system(size: 11, weight: .semibold))
+            .frame(width: 26, height: 26)
+            .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.08)))
+            .opacity(enabled ? 1 : 0.25)
+            .contentShape(Rectangle())
+            .onTapGesture { if enabled { action() } }
+    }
+
     @ViewBuilder private var more: some View {
         row("Reminder pop-ups", model.showAlerts) { model.showAlerts.toggle() }
         row("Reminder sound", model.alertSound) { model.alertSound.toggle() }
@@ -153,11 +182,11 @@ struct SettingsView: View {
             chip("Check for updates", on: false, action: checkUpdates)
         }
         chip("Quit SergeoWidget", on: false, action: quit)
-        Text("Version \(Updater.currentVersion ?? "")").font(.system(size: 11)).opacity(0.5)
+        Text("Version \(Updater.currentVersion ?? "")").font(.system(size: 11)).opacity(PanelColor.faded(0.5))
     }
 
     private func heading(_ text: String, uppercase: Bool = true) -> some View {
-        Text(uppercase ? text.uppercased() : text).font(.system(size: 11, weight: .semibold)).opacity(0.55).lineLimit(1)
+        Text(uppercase ? text.uppercased() : text).font(.system(size: 11, weight: .semibold)).opacity(PanelColor.faded(0.55)).lineLimit(1)
     }
 
     private func row(_ title: String, _ on: Bool, toggle: @escaping () -> Void) -> some View {
@@ -175,6 +204,20 @@ struct SettingsView: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(on ? accent : Color.primary.opacity(0.08)))
             .contentShape(Rectangle())
             .onTapGesture(perform: action)
+    }
+
+    /// The pages. One letter size for all of them, chosen so that the longest name fits without shrinking.
+    private func tabs(_ titles: [String]) -> some View {
+        HStack(spacing: 4) {
+            ForEach(titles.indices, id: \.self) { i in
+                Text(titles[i]).font(.system(size: 11.5, weight: .medium)).lineLimit(1)
+                    .frame(maxWidth: .infinity).frame(height: 28)
+                    .foregroundStyle(page == i ? Color.black : Color.primary)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(page == i ? accent : Color.primary.opacity(0.08)))
+                    .contentShape(Rectangle())
+                    .onTapGesture { page = i }
+            }
+        }
     }
 
     private func chips<V: Equatable>(_ items: [(String, V)], selected: V, pick: @escaping (V) -> Void) -> some View {

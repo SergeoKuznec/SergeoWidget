@@ -70,6 +70,8 @@ final class Model: ObservableObject {
     func addToShelf(_ urls: [URL]) {
         for url in urls where url.isFileURL && !shelf.contains(where: { $0.path == url.path }) { shelf.append(url) }
     }
+    @Published var showApps = Model.flag("showApps", true) { didSet { UserDefaults.standard.set(showApps, forKey: "showApps") } }
+    @Published var apps = (UserDefaults.standard.stringArray(forKey: "apps") ?? []).filter { FileManager.default.fileExists(atPath: $0) } { didSet { UserDefaults.standard.set(apps, forKey: "apps") } }
     @Published var panelColor = PanelColor.current { didSet { UserDefaults.standard.set(panelColor.rawValue, forKey: "panelColor") } }
     @Published var batteryColor = BatteryColor(rawValue: UserDefaults.standard.string(forKey: "batteryColor") ?? "") ?? .mint { didSet { UserDefaults.standard.set(batteryColor.rawValue, forKey: "batteryColor") } }
     // The old on/off "wide" option becomes ×1.5.

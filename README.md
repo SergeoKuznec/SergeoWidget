@@ -22,6 +22,7 @@ A calendar and countdown panel for the macOS desktop, or a small drop on the lef
 - Panel colour (right-click → *Panel colour*): the standard dark blue, black, graphite, navy, blue, green, burgundy, purple, and three glasses.
 - Settings window (the gear next to **+**, or right-click → *Settings…*): all options with square switches; it stays open while you change them.
 - File shelf above the batteries: drop files on it, open the destination, drag the header or the box to move or copy them all there (*Copy* / *Move*). In the drop look, dragging files to the drop brings out just the shelf, without the panel; close it with the cross. Switch it off in *Settings → View*.
+- Application row: five places above the file shelf, ten with the second row, which appears with the sixth program. Click **+** to choose a program, click its icon to open it. Reorder, add and remove them in *Settings → Apps*.
 - Battery level of the Mac and of connected accessories.
 - Three looks (right-click → *Look*):
   - *Desktop widget*: sits on the desktop, drag it where you like.
