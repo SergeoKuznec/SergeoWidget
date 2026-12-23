@@ -7,7 +7,7 @@ enum PanelColor: String, CaseIterable {
     case standard, black, graphite, navy, blue, green, burgundy, purple, glass, glassEdge, glassWhite
 
     static var current: PanelColor {
-        UserDefaults.standard.string(forKey: "panelColor").flatMap(PanelColor.init) ?? .standard
+        UserDefaults.standard.string(forKey: "panelColor").flatMap(PanelColor.init) ?? .glass
     }
 
     var title: String {

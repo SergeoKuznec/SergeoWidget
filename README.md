@@ -19,7 +19,7 @@ A calendar and countdown panel for the macOS desktop, or a small drop on the lef
 - New events from the **+** button, with an alert.
 - Any number of countdowns. The nearest one is in its own square; a pop-up appears when one reaches zero.
 - Pop-ups for Calendar alerts.
-- Panel colour (right-click → *Panel colour*): the standard dark blue, black, graphite, navy, blue, green, burgundy, purple, and three glasses.
+- Panel colour (right-click → *Panel colour*): Glass (the default, the same as the SergeoStat bar), the standard dark blue, black, graphite, navy, blue, green, burgundy, purple, and two more glasses.
 - Settings window (the gear next to **+**, or right-click → *Settings…*): all options with square switches; it stays open while you change them.
 - File shelf above the batteries: drop files on it, open the destination, drag the header or the box to move or copy them all there (*Copy* / *Move*). In the drop look, dragging files to the drop brings out just the shelf, without the panel; close it with the cross. Switch it off in *Settings → View*.
 - Application row: five places above the file shelf, ten with the second row, which appears with the sixth program. Click **+** to choose a program, click its icon to open it. Reorder, add and remove them in *Settings → Apps*.
