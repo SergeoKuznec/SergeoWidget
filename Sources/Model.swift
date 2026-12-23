@@ -2,7 +2,8 @@ import AppKit
 import EventKit
 
 struct Event: Identifiable {
-    let id = UUID()
+    // Stays the same from one reload to the next, so that a row is not rebuilt while it is being held.
+    var id: String { "\(eventID ?? title)|\(start.timeIntervalSince1970)" }
     let title: String
     let location: String?
     let start: Date
@@ -11,6 +12,8 @@ struct Event: Identifiable {
     let color: NSColor
     var birthday = false
     var alerts: [Date] = []   // when the calendar says to warn about it
+    var eventID: String? = nil
+    var editable = false
 
     /// Order of all-day entries: birthdays, then weather, then the rest.
     var allDayRank: Int {
@@ -166,6 +169,82 @@ final class Model: ObservableObject {
         reload()
     }
 
+    /// Opens the form for an existing event; set by the app.
+    var editEvent: (Event) -> Void = { _ in }
+
+    /// The calendar's own record of one occurrence.
+    private func record(_ event: Event) -> EKEvent? {
+        guard let id = event.eventID else { return nil }
+        let near = store.predicateForEvents(withStart: event.start.addingTimeInterval(-86400),
+                                            end: max(event.end, event.start).addingTimeInterval(86400), calendars: nil)
+        return store.events(matching: near).first { $0.eventIdentifier == id && $0.startDate == event.start }
+    }
+
+    /// What the form shows for an event, and whether it repeats.
+    func draft(_ event: Event) -> (NewEvent, repeats: Bool)? {
+        guard let e = record(event) else { return nil }
+        // "Warn when I arrive/leave" alarms have no time of their own: they are left as they are.
+        let offsets = (e.alarms ?? []).filter { $0.proximity == .none }
+            .map { a in a.absoluteDate.map { $0.timeIntervalSince(e.startDate) } ?? a.relativeOffset }
+        let draft = NewEvent(title: e.title ?? "", location: e.location ?? "", calendarID: e.calendar.calendarIdentifier,
+                             start: e.startDate, end: e.endDate, allDay: e.isAllDay, alertOffsets: offsets.sorted())
+        return (draft, e.hasRecurrenceRules)
+    }
+
+    /// Writes only what was changed, so that everything the form does not show stays as it was.
+    func update(_ event: Event, from old: NewEvent, to new: NewEvent, following: Bool) throws {
+        func fail(_ text: String) -> NSError {
+            NSError(domain: "SergeoWidget", code: 1, userInfo: [NSLocalizedDescriptionKey: text])
+        }
+        guard let e = record(event) else { throw fail("This event is no longer there.") }
+        if new.title != old.title { e.title = new.title }
+        if new.location != old.location { e.location = new.location.isEmpty ? nil : new.location }
+        if new.calendarID != old.calendarID {
+            guard let calendar = store.calendar(withIdentifier: new.calendarID) else { throw fail("No such calendar.") }
+            e.calendar = calendar
+        }
+        if new.allDay != old.allDay || new.start != old.start || new.end != old.end {
+            e.isAllDay = new.allDay
+            e.startDate = new.start
+            e.endDate = new.end
+        }
+        if new.alertOffsets != old.alertOffsets {
+            // An alarm that stays is left as it is (it may have a fixed date, a sound or a mail address).
+            var wanted = new.alertOffsets
+            let kept = (e.alarms ?? []).filter { a in
+                if a.proximity != .none { return true }
+                let offset = a.absoluteDate.map { $0.timeIntervalSince(old.start) } ?? a.relativeOffset
+                guard let i = wanted.firstIndex(of: offset) else { return false }
+                wanted.remove(at: i)
+                return true
+            }
+            e.alarms = kept + wanted.map { EKAlarm(relativeOffset: $0) }
+        }
+        do {
+            try store.save(e, span: following ? .futureEvents : .thisEvent)
+        } catch {
+            store.reset()   // forget the changes that did not go through
+            reload()
+            throw error
+        }
+        reload()
+    }
+
+    /// Removes one occurrence, or it and all the later ones.
+    func delete(_ event: Event, following: Bool) throws {
+        guard let e = record(event) else {
+            throw NSError(domain: "SergeoWidget", code: 1, userInfo: [NSLocalizedDescriptionKey: "This event is no longer there."])
+        }
+        do {
+            try store.remove(e, span: following ? .futureEvents : .thisEvent)
+        } catch {
+            store.reset()
+            reload()
+            throw error
+        }
+        reload()
+    }
+
     func toggleCalendar(_ id: String) {
         hiddenCalendars.formSymmetricDifference([id])
         UserDefaults.standard.set(Array(hiddenCalendars), forKey: "hiddenCalendars")
@@ -262,7 +341,8 @@ final class Model: ObservableObject {
                     .map { $0.absoluteDate ?? e.startDate.addingTimeInterval($0.relativeOffset) }
                 return Event(title: e.title ?? "", location: e.location, start: e.startDate, end: e.endDate,
                              allDay: e.isAllDay, color: e.calendar.color ?? .systemBlue,
-                             birthday: e.calendar.type == .birthday, alerts: alerts)
+                             birthday: e.calendar.type == .birthday, alerts: alerts, eventID: e.eventIdentifier,
+                             editable: e.calendar.allowsContentModifications && e.calendar.type != .birthday)
             }
             .sorted { $0.start < $1.start }
     }

@@ -236,6 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in self?.place() }
         }
         installEditMenu()
+        model.editEvent = { [weak self] in self?.editEvent($0) }
         model.start()
         if model.sidebar { applyMode() }
         let hover = Timer(timeInterval: 0.12, repeats: true) { [weak self] _ in
@@ -756,11 +757,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editor = openDrawer(list, at: "list")
     }
 
+    private func editEvent(_ event: Event) {
+        guard let (old, repeats) = model.draft(event) else { return }
+        closeDrawers()
+        let form = AddEventForm(width: 320, accent: Color(nsColor: model.batteryColor.nsColor),
+                                calendars: model.writableCalendars, calendarID: old.calendarID,
+                                original: old, repeats: repeats,
+                                delete: { [weak self] following in
+                                    do { try self?.model.delete(event, following: following) }
+                                    catch { return error.localizedDescription }
+                                    self?.editor?.dismiss()
+                                    return nil
+                                },
+                                close: { [weak self] in self?.editor?.dismiss() }) { [weak self] new, following in
+            do { try self?.model.update(event, from: old, to: new, following: following) }
+            catch { return error.localizedDescription }
+            self?.editor?.dismiss()
+            return nil
+        }
+        drawer = .event
+        editor = openDrawer(form, at: "event " + event.id)
+    }
+
     @objc func newEvent() {
         closeDrawers()
         let form = AddEventForm(width: 320, accent: Color(nsColor: model.batteryColor.nsColor),
                                 calendars: model.writableCalendars, calendarID: model.preferredCalendarID,
-                                close: { [weak self] in self?.editor?.dismiss() }) { [weak self] new in
+                                close: { [weak self] in self?.editor?.dismiss() }) { [weak self] new, _ in
             do { try self?.model.add(new) } catch { return error.localizedDescription }
             self?.editor?.dismiss()
             return nil
@@ -1018,7 +1041,7 @@ MainActor.assumeIsolated {
     if let out = option(args, "--snapshot-add") {
         _ = NSApplication.shared
         let form = AddEventForm(width: 320, accent: Color(nsColor: BatteryColor.mint.nsColor),
-                                calendars: [CalendarChoice(id: "1", title: "Home", account: "iCloud", accountID: "a", color: .systemOrange)], calendarID: "1") { _ in nil }
+                                calendars: [CalendarChoice(id: "1", title: "Home", account: "iCloud", accountID: "a", color: .systemOrange)], calendarID: "1") { _, _ in nil }
         let host = NSHostingView(rootView: form)
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)

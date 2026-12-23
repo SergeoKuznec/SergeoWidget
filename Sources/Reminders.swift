@@ -4,6 +4,7 @@ import SwiftUI
 enum Reminder: Hashable {
     case offset(TimeInterval)   // seconds relative to the start
     case leave
+    case custom(TimeInterval)   // an all-day alarm at a time set elsewhere: written back exactly
 
     /// Six, or fewer where the screen is too low for the form to hold them.
     static var most: Int {
@@ -24,6 +25,17 @@ enum Reminder: Hashable {
         (allDay ? wholeDay : timed).map { Reminder.offset($0) }
     }
 
+    /// An existing all-day alarm as one of the choices when the clock shows 9:00 then (a clock change may have
+    /// shifted the seconds); any other time is kept exactly.
+    static func loaded(_ s: TimeInterval, allDay: Bool, start: Date, calendar: Calendar = .current) -> Reminder {
+        guard allDay else { return .offset(s) }
+        let at = calendar.dateComponents([.hour, .minute], from: start.addingTimeInterval(s))
+        guard at.hour == 9, at.minute == 0 else { return .custom(s) }
+        return .offset(wholeDay.first { abs($0 - s) <= 3600 } ?? s)
+    }
+
+    static func isWholeDayChoice(_ s: TimeInterval) -> Bool { wholeDay.contains(s) }
+
     /// The alarm of an all-day event: 9:00 by the clock, also when the clocks change in between.
     static func wholeDayOffset(_ s: TimeInterval, start: Date, calendar: Calendar = .current) -> TimeInterval {
         let days = Int(((9 * 3600 - s) / 86400).rounded())
@@ -33,12 +45,22 @@ enum Reminder: Hashable {
     }
 
     func title(allDay: Bool) -> String {
-        guard case .offset(let s) = self else { return "Time to leave" }
+        let s: TimeInterval
+        switch self {
+        case .leave: return "Time to leave"
+        case .custom(let c):
+            // Counted from the midnight that starts the day.
+            let days = max(0, Int((-c / 86400).rounded(.up))), clock = Int(c + Double(days) * 86400)
+            let time = String(format: "%d:%02d", clock / 3600, clock % 3600 / 60)
+            return days == 0 ? "\(time) that day" : days == 1 ? "\(time) the day before" : "\(time), \(days) days before"
+        case .offset(let o): s = o
+        }
         if allDay {
-            return Self.wholeDay.firstIndex(of: s).map { Self.wholeDayTitles[$0] } ?? ""
+            if let i = Self.wholeDay.firstIndex(of: s) { return Self.wholeDayTitles[i] }
         }
         let before = Int(-s)
         switch before {
+        case ..<0: return "\(-before / 60) min after the start"
         case 0: return "At start"
         case ..<3600: return "\(before / 60) min before"
         case ..<86400: return "\(before / 3600) h before"

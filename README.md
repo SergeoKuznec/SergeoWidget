@@ -18,6 +18,7 @@ A calendar and countdown panel for the macOS desktop, or a small drop on the lef
 - A month view, or a single date line: the font and the language are chosen separately.
 - New events from the **+** button, in a calendar picked by account, with up to six alerts. With a place typed, one of them can be *Time to leave*: the drive from where you are (Apple Maps, needs location access) plus 5 minutes.
 - Any number of countdowns. The nearest one is in its own square; a pop-up appears when one reaches zero.
+- Hold the three dots at the right of an event for a second and a half to edit or delete it.
 - Pop-ups for Calendar alerts.
 - Opacity slider in *Settings → Colours*, remembered for each colour.
 - Panel colour (right-click → *Panel colour*): Glass (the default, the same as the SergeoStat bar), the standard dark blue, black, graphite, navy, blue, green, burgundy, purple, and two more glasses.

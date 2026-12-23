@@ -24,9 +24,12 @@ struct AddEventForm: View {
     let accent: Color
     let calendars: [CalendarChoice]
     @State var calendarID: String
+    var original: NewEvent? = nil   // set when an existing event is edited
+    var repeats = false
+    var delete: ((_ following: Bool) -> String?)? = nil
     var close: () -> Void = {}
     /// Returns an error text, or nil when the event was saved.
-    var save: (NewEvent) -> String?
+    var save: (NewEvent, _ following: Bool) -> String?
 
     @State private var title = ""
     @State private var location = ""
@@ -44,11 +47,19 @@ struct AddEventForm: View {
     @State private var month = Date()
     @State private var choosing = false
     @State private var error: String?
+    @State private var following = false
+    @State private var armed = 0   // the press on Delete that waits for the second one
+    @State private var deleting = false
+    @State private var loadedReminders: [Reminder] = []
+    @State private var loaded = false
+    @State private var other: (length: TimeInterval, reminders: [Reminder])?   // as it was on the other side of "All day"
+    @State private var long = false   // a day or more: its last day stays when the time of the end is chosen
+    @State private var endDays = 0    // how many days after the start such an event ends
     @FocusState private var nameFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            FormHeader(title: "New event", close: close)
+            FormHeader(title: original == nil ? "New event" : "Edit event", close: close)
             field("Title", text: $title).focused($nameFocused)
             field("Place (optional)", text: $location)
             currentCalendar
@@ -60,7 +71,14 @@ struct AddEventForm: View {
                 HStack {
                     chip("All day", on: allDay) {
                         allDay.toggle()
-                        reminders = [.offset(allDay ? -15 * 3600 : -600)]
+                        let before = other
+                        other = (length, reminders)
+                        if let before {
+                            (length, reminders) = before      // switched back: as it was
+                        } else {
+                            reminders = [.offset(allDay ? -15 * 3600 : -600)]
+                            if !allDay && length >= 86000 { length = 3600; long = false; endDays = 0 }
+                        }
                     }
                     Spacer()
                     Text(fmt(start, "d MMM yyyy")).font(.system(size: 13, weight: .semibold))
@@ -77,15 +95,37 @@ struct AddEventForm: View {
                         TimeStepper(date: Binding(
                             get: { start.addingTimeInterval(length) },
                             // An end before the start means "after midnight".
-                            set: { length = ($0.timeIntervalSince(start) + 86400).truncatingRemainder(dividingBy: 86400) }))
+                            set: {
+                                let cal = Calendar.current
+                                guard let day = cal.date(byAdding: .day, value: long ? endDays : 0, to: start) else { return }
+                                // A longer event keeps its last day; only the time of its end is chosen here.
+                                let time = cal.dateComponents([.hour, .minute], from: $0)
+                                var end = cal.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: 0, of: day) ?? day
+                                if (!long || endDays == 0) && end < start { end = cal.date(byAdding: .day, value: 1, to: end) ?? end }
+                                length = max(0, end.timeIntervalSince(start))
+                        }))
                     }
                 }
                 reminderList
                 if let error { Text(error).font(.system(size: 12)).foregroundStyle(.orange) }
+                if original != nil && repeats {
+                    Text("This event repeats. Change:").font(.system(size: 12)).opacity(0.6)
+                    HStack(spacing: 4) {
+                        chip("Only this one", on: !following) { following = false }
+                        chip("This and later", on: following) { following = true }
+                    }
+                }
                 HStack {
                     FormButton(text: "Cancel", fill: Color.primary.opacity(0.1), ink: .primary, action: close)
                     Spacer()
-                    FormButton(text: "Add", fill: accent, ink: .black, action: commit)
+                    if delete != nil {
+                        // Red and saying so after the first press; a second one within four seconds deletes.
+                        FormButton(text: deleting ? "Sure?" : "Delete",
+                                   fill: deleting ? Color.red : Color.primary.opacity(0.1),
+                                   ink: deleting ? .white : .red, action: pressDelete)
+                        Spacer()
+                    }
+                    FormButton(text: original == nil ? "Add" : "Save", fill: accent, ink: .black, action: commit)
                 }
             }
             .opacity(choosing ? 0 : 1)
@@ -93,9 +133,13 @@ struct AddEventForm: View {
             .overlay(alignment: .top) { if choosing { calendarList } }
         }
         .modifier(FormBackground(width: width))
-        .onAppear { month = start; nameFocused = true }
+        .onAppear { load() }
         .onChange(of: location) { countDrive() }
-        .onChange(of: start) { countDrive() }
+        .onChange(of: start) {
+            // A longer event moves as a whole, and its last day may change with the hour.
+            if long { endDays = days(from: start, to: start.addingTimeInterval(length)) }
+            countDrive()
+        }
         .onChange(of: reminders.contains(.leave)) { countDrive() }   // removed: stop asking
         .onDisappear { travelTask?.cancel() }
     }
@@ -209,6 +253,41 @@ struct AddEventForm: View {
         }
     }
 
+    private func pressDelete() {
+        guard deleting else {
+            deleting = true
+            armed += 1
+            let press = armed
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if armed == press { deleting = false } }
+            return
+        }
+        deleting = false
+        error = delete?(following)
+    }
+
+    private func load() {
+        guard !loaded else { return }
+        loaded = true
+        nameFocused = original == nil
+        if let old = original {
+            title = old.title
+            location = old.location
+            start = old.start
+            length = max(0, old.end.timeIntervalSince(old.start))
+            long = length >= 23 * 3600
+            endDays = days(from: old.start, to: old.end)
+            allDay = old.allDay
+            reminders = old.alertOffsets.map { Reminder.loaded($0, allDay: old.allDay, start: old.start) }
+            loadedReminders = reminders
+        }
+        month = start
+    }
+
+    private func days(from: Date, to: Date) -> Int {
+        let cal = Calendar.current
+        return max(0, cal.dateComponents([.day], from: cal.startOfDay(for: from), to: cal.startOfDay(for: to)).day ?? 0)
+    }
+
     private var currentCalendar: some View {
         let current = calendars.first { $0.id == calendarID }
         return row(current?.title ?? "No calendar", note: current?.account, color: current?.color,
@@ -277,11 +356,15 @@ struct AddEventForm: View {
     private func commit() {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { error = "Type a title first."; return }
-        let begin = allDay ? Calendar.current.startOfDay(for: start) : start
+        // An existing event keeps its start as it is unless the day or the kind of event was changed.
+        let asBefore = original?.allDay == true && original?.start == start
+        let begin = allDay && !asBefore ? Calendar.current.startOfDay(for: start) : start
         var offsets: [TimeInterval] = []
         for reminder in reminders {
             switch reminder {
-            case .offset(let s): offsets.append(allDay ? Reminder.wholeDayOffset(s, start: begin) : s)
+            case .offset(let s):
+                offsets.append(allDay && Reminder.isWholeDayChoice(s) ? Reminder.wholeDayOffset(s, start: begin) : s)
+            case .custom(let s): offsets.append(s)
             case .leave:
                 guard !placeName.isEmpty, let travel else {
                     error = "The time to leave is not known yet: wait, or change that alert."
@@ -290,8 +373,18 @@ struct AddEventForm: View {
                 offsets.append(-(travel + Reminder.spare).rounded())
             }
         }
-        error = save(NewEvent(title: name, location: location, calendarID: calendarID, start: begin,
-                              end: allDay ? begin : begin.addingTimeInterval(length), allDay: allDay,
-                              alertOffsets: Array(Set(offsets)).sorted()))
+        var end = allDay ? begin : begin.addingTimeInterval(length)
+        var alerts = offsets.sorted()   // two alarms at one time stay two
+        if let old = original {
+            if allDay && old.allDay {
+                // Moved by whole days, a longer event keeps all of them.
+                let cal = Calendar.current
+                let days = cal.dateComponents([.day], from: cal.startOfDay(for: old.start), to: begin).day ?? 0
+                end = cal.date(byAdding: .day, value: days, to: old.end) ?? old.end
+            }
+            if reminders == loadedReminders && allDay == old.allDay && (!allDay || begin == old.start) { alerts = old.alertOffsets }
+        }
+        error = save(NewEvent(title: title == original?.title ? title : name, location: location, calendarID: calendarID, start: begin, end: end,
+                              allDay: allDay, alertOffsets: alerts), following)
     }
 }

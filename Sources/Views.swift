@@ -257,8 +257,9 @@ struct AgendaView: View {
             Text(e.title).font(.system(size: 12, weight: .medium)).lineLimit(2).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 5).padding(.horizontal, 7)
+        .padding(.vertical, 5).padding(.leading, 7).padding(.trailing, e.editable ? 0 : 7)
         .frame(maxHeight: .infinity)
+        .modifier(holdToEdit(e))
         .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.07)))
     }
 
@@ -308,7 +309,12 @@ struct AgendaView: View {
 
     private func card(_ e: Event) -> some View {
         row(color: e.color, title: e.title, subtitle: e.location,
-            time: fmt(e.start, "HH:mm"), until: e.end > e.start ? fmt(e.end, "HH:mm") : nil, note: soon(e))
+            time: fmt(e.start, "HH:mm"), until: e.end > e.start ? fmt(e.end, "HH:mm") : nil, note: soon(e),
+            event: e)
+    }
+
+    private func holdToEdit(_ e: Event) -> HoldToEdit {
+        HoldToEdit(name: "event " + e.id, color: barColor, action: e.editable ? { model.editEvent(e) } : nil)
     }
 
     private func title(_ date: Date) -> String {
@@ -326,7 +332,7 @@ struct AgendaView: View {
         return m < 60 ? "in \(m) min" : "in \(m / 60) h \(m % 60) min"
     }
 
-    private func row(color: NSColor, title: String, subtitle: String?, time: String, until: String?, note: String?) -> some View {
+    private func row(color: NSColor, title: String, subtitle: String?, time: String, until: String?, note: String?, event: Event) -> some View {
         HStack(alignment: .top, spacing: 8) {
             RoundedRectangle(cornerRadius: 2).fill(Color(nsColor: color)).frame(width: 3)
             VStack(alignment: .leading, spacing: 1) {
@@ -343,7 +349,8 @@ struct AgendaView: View {
             }
             .monospacedDigit()
         }
-        .padding(.vertical, 5).padding(.horizontal, 7)
+        .padding(.vertical, 5).padding(.leading, 7).padding(.trailing, event.editable ? 0 : 7)
+        .modifier(holdToEdit(event))
         .fixedSize(horizontal: false, vertical: true)
         .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.07)))
     }

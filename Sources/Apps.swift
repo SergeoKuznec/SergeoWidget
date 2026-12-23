@@ -9,6 +9,7 @@ struct AppsRow: View {
     @State private var bounced: Int?   // the icon that has just been clicked
     @State private var size: CGFloat = 1
     @State private var lift: CGFloat = 0
+    @State private var hovered: Int?   // the icon under the pointer
     static let perRow = 5, places = 10
     static func rows(_ count: Int) -> Int { count > perRow ? 2 : 1 }
 
@@ -49,7 +50,13 @@ struct AppsRow: View {
             .frame(width: min(60, side), height: side)
             .scaleEffect(bounced == i ? size : 1)
             .offset(y: bounced == i ? lift : 0)
+            // A little larger under the pointer, so that it is clear which one a click opens.
+            .scaleEffect(hovered == i ? 1.1 : 1)
+            .animation(.easeOut(duration: 0.12), value: hovered)
             .contentShape(Rectangle())
+            .onHover { inside in
+                if inside { hovered = i } else if hovered == i { hovered = nil }
+            }
             .onTapGesture {
                 bounce(i)
                 if let path {
@@ -61,7 +68,7 @@ struct AppsRow: View {
             }
         }
         .help(path.map { AppList.name($0) } ?? "Add an application")
-        .zIndex(bounced == i ? 1 : 0)   // grows over its neighbours
+        .zIndex(bounced == i || hovered == i ? 1 : 0)   // grows over its neighbours
     }
 
     /// Squeezed, thrown up and larger than before, then wobbling down into place.
