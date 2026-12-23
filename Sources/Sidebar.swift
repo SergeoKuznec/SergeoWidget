@@ -48,7 +48,8 @@ struct SidebarView: View {
         let alert = model.dropAlert
         let out = model.barOpen || model.dropAlertOut || model.shelfCard
         let card = model.shelfShape && !model.barOpen ? ShelfCard.size : nil
-        let shape = Morph(open: out ? 1 : 0, swell: model.barNear || out ? 1 : 0, target: alert?.size ?? card)
+        let shape = Morph(open: out ? 1 : 0, swell: model.barNear || out ? 1 : 0, target: alert?.size ?? card,
+                          bend: model.barNear && !out ? model.barBend : 0)
         let target = alert?.size ?? card
         return ZStack(alignment: .leading) {
             // Frosted glass under the opened drop; it follows in once the drop has flowed out.
@@ -76,7 +77,7 @@ struct SidebarView: View {
                     Circle().fill(accent).frame(width: model.barNear ? 8 : 6, height: model.barNear ? 8 : 6)
                 }
             }
-            .offset(x: model.barNear ? 9 : 2)
+            .offset(x: model.barNear ? 9 : 2, y: model.barNear && !out ? model.barBend : 0)
             .opacity(out ? 0 : 1)
             if model.shelfShape && !model.barOpen {
                 ShelfCard(model: model) { model.shelfCard = false }
@@ -98,6 +99,7 @@ struct SidebarView: View {
         .animation(.easeInOut(duration: 0.55), value: model.dropAlertOut)
         .animation(.easeInOut(duration: 0.42), value: model.shelfCard)
         .animation(.spring(response: 0.35, dampingFraction: 0.6), value: model.barNear)
+        .animation(.spring(response: 0.3, dampingFraction: 0.55), value: model.barBend)
     }
 
     // MARK: thin strip

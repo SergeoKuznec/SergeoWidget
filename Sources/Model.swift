@@ -100,6 +100,7 @@ final class Model: ObservableObject {
     @Published var dropAlert: DropAlert?
     @Published var dropAlertOut = false
     @Published var barNear = false   // the pointer is close to the drop of the compact bar
+    @Published var barBend: CGFloat = 0   // the pointer's height against the drop, which leans after it
     private(set) var hiddenCalendars = Set(UserDefaults.standard.stringArray(forKey: "hiddenCalendars") ?? [])
 
     private static func flag(_ key: String, _ def: Bool) -> Bool {

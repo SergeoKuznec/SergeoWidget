@@ -218,6 +218,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.checkHover() }
         }
         RunLoop.main.add(hover, forMode: .common)
+        // The timer is too coarse for the drop to follow the pointer smoothly.
+        NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.model.barNear == true { self?.leanDrop() } }
+        }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkAlerts() }
         }
@@ -342,6 +346,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// The drop follows the pointer's height while it is near. Screen coordinates grow upwards, the view's downwards.
+    private func leanDrop() {
+        guard model.sidebar, model.barCompact, !model.barOpen else { return }
+        let offset = barScreen.midY - NSEvent.mouseLocation.y
+        let lean = model.barNear ? min(Morph.maxBend, max(-Morph.maxBend, offset)) : 0
+        if abs(model.barBend - lean) >= 1 { model.barBend = lean }
+    }
+
     private func checkHover() {
         guard model.sidebar else { return }
         let mouse = NSEvent.mouseLocation
@@ -366,7 +378,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let s = barScreen
             let near = NSRect(x: s.minX - 2, y: s.midY - 120, width: 90, height: 240).contains(mouse)
             if model.barNear != near { model.barNear = near }
-            target = NSRect(x: s.minX, y: s.midY - 65, width: 20, height: 130)
+            leanDrop()
+            // The leaning tip can be touched where it is.
+            let lean = model.barBend, low = min(-65, -lean - 25), high = max(65, -lean + 25)
+            target = NSRect(x: s.minX, y: s.midY + low, width: 20, height: high - low)
         }
         let inside = target.insetBy(dx: -2, dy: 0).contains(mouse)
         let busy = editor?.isVisible == true || reminder?.isVisible == true && model.barOpen
@@ -1022,8 +1037,8 @@ MainActor.assumeIsolated {
         open.barCompact = thin.barCompact
         if let stages = option(args, "--snapshot-drop-stages") {
             let row = HStack(spacing: 24) {
-                ForEach(Array([(0.0, 0.0), (0, 1), (0.35, 1), (0.65, 1), (1, 1)].enumerated()), id: \.offset) { _, v in
-                    Morph(open: v.0, swell: v.1).fill(Color(red: 0.09, green: 0.10, blue: 0.13)).frame(width: SidebarView.wide, height: 700)
+                ForEach(Array([(0.0, 0.0, 0.0), (0, 1, -55), (0, 1, 0), (0, 1, 55), (0.35, 1, 0), (1, 1, 0)].enumerated()), id: \.offset) { _, v in
+                    Morph(open: v.0, swell: v.1, bend: v.2).fill(Color(red: 0.09, green: 0.10, blue: 0.13)).frame(width: SidebarView.wide, height: 700)
                 }
             }
             .padding(20).background(Color(red: 0.55, green: 0.65, blue: 0.8))

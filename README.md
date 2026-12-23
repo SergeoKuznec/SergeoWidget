@@ -27,7 +27,7 @@ A calendar and countdown panel for the macOS desktop, or a small drop on the lef
 - Three looks (right-click → *Look*):
   - *Desktop widget*: sits on the desktop, drag it where you like.
   - *Side bar*: a narrow strip on the left edge with today's events; opens on hover.
-  - *Side bar compact*: only a drop in the middle of the left edge. It swells when the pointer comes near, flows out into the panel, and turns into the notification when there is one.
+  - *Side bar compact*: only a drop in the middle of the left edge. It swells when the pointer comes near and leans after it up and down like water, flows out into the panel, and turns into the notification when there is one.
 
 ## Build and install
 
