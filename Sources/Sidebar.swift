@@ -121,7 +121,7 @@ struct SidebarView: View {
     /// How many events fit above the program row, the shelf and the batteries.
     private var agendaRows: Int {
         let apps: CGFloat = model.showApps ? CGFloat(AppsRow.rows(model.apps.count)) * (CGFloat(model.appSize) + 4) + 10 : 0
-        let fixed: CGFloat = model.showShelf ? 320 : 230
+        let fixed: CGFloat = model.showShelf ? (model.shelf.isEmpty ? 320 : 350) : 230
         return max(4, Int((height - fixed - apps) / 52))
     }
 

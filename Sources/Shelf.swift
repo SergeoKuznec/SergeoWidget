@@ -32,6 +32,12 @@ struct ShelfView: View {
                 .overlay(RoundedRectangle(cornerRadius: 9)
                     .strokeBorder(targeted ? accent : Color.primary.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: model.shelf.isEmpty ? [4, 3] : [])))
                 .overlay(dragHandle)
+            if !model.shelf.isEmpty {
+                HStack(spacing: 6) {
+                    share("Mail", "envelope", .composeEmail)
+                    share("AirDrop", "dot.radiowaves.left.and.right", .sendViaAirDrop)
+                }
+            }
         }
         .contentShape(Rectangle())
         .dropDestination(for: URL.self) { urls, _ in
@@ -59,6 +65,25 @@ struct ShelfView: View {
         }
     }
 
+    /// Hands the files on the shelf to macOS's own mail or AirDrop window. They stay on the shelf.
+    private func share(_ title: String, _ icon: String, _ name: NSSharingService.Name) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+            Text(title)
+        }
+        .font(.system(size: 11, weight: .medium))
+        .frame(maxWidth: .infinity).frame(height: 24)
+        .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.09)))
+        .contentShape(Rectangle())
+        .onTapGesture {
+            let files = model.shelf.filter { FileManager.default.fileExists(atPath: $0.path) }
+            guard !files.isEmpty, let service = NSSharingService(named: name) else { return }
+            // The widget is never the active app by itself; without this the window would open behind.
+            NSApp.activate(ignoringOtherApps: true)
+            service.perform(withItems: files)
+        }
+    }
+
     private var dragHandle: some View {
         ShelfDrag(urls: model.shelf, moves: model.shelfMoves) { model.shelf = [] }
     }
@@ -77,7 +102,7 @@ struct ShelfView: View {
 struct ShelfCard: View {
     @ObservedObject var model: Model
     let close: () -> Void
-    static let size = CGSize(width: 320, height: 150)
+    static let size = CGSize(width: 320, height: 180)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
