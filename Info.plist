@@ -6,9 +6,11 @@
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleExecutable</key><string>SergeoWidget</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>2.8.0</string>
-  <key>CFBundleVersion</key><string>16</string>
+  <key>CFBundleShortVersionString</key><string>2.9.0</string>
+  <key>CFBundleVersion</key><string>17</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Shows your events in the desktop panel.</string>
+  <key>NSLocationUsageDescription</key><string>Counts the drive to an event's place for the "Time to leave" alert.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>Counts the drive to an event's place for the "Time to leave" alert.</string>
 </dict></plist>

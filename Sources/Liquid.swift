@@ -99,6 +99,7 @@ struct Liquid: ViewModifier, Animatable {
 
 final class DropState: ObservableObject {
     @Published var progress: CGFloat = 0
+    @Published var shape: DropShape?
 }
 
 struct DropView: View {
@@ -107,6 +108,6 @@ struct DropView: View {
     let content: AnyView
 
     var body: some View {
-        content.modifier(Liquid(progress: state.progress, shape: shape))
+        content.modifier(Liquid(progress: state.progress, shape: state.shape ?? shape))
     }
 }

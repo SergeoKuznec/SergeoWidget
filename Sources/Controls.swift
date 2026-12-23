@@ -7,6 +7,7 @@ let fieldFill = Color.primary.opacity(0.08)
 /// Dark rounded background every form sits on.
 struct FormBackground: ViewModifier {
     let width: CGFloat
+    @Environment(\.cardResized) private var resized
 
     func body(content: Content) -> some View {
         content
@@ -17,6 +18,7 @@ struct FormBackground: ViewModifier {
             .foregroundStyle(PanelColor.current.text)
             .environment(\.colorScheme, PanelColor.current.scheme)
             .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resized($0) }
     }
 }
 
@@ -164,5 +166,17 @@ struct TimeStepper: View {
         .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.primary.opacity(editing ? 0.5 : 0), lineWidth: 1.5))
         .contentShape(Rectangle())
         .onTapGesture { focus = unit }
+    }
+}
+
+private struct CardResized: EnvironmentKey {
+    static let defaultValue: (CGFloat) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    /// Tells the window of a form that the form grew or shrank.
+    var cardResized: (CGFloat) -> Void {
+        get { self[CardResized.self] }
+        set { self[CardResized.self] = newValue }
     }
 }

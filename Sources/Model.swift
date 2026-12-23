@@ -112,6 +112,8 @@ final class Model: ObservableObject {
     @Published var shelfCard = false    // the small file shelf has flowed out of the drop
     @Published var shelfShape = false   // the drop's shape is that card's, also while it flows back
     @Published var barOpen = false
+    /// The side panel stays open until unpinned.
+    @Published var pinned = UserDefaults.standard.bool(forKey: "pinned") { didSet { UserDefaults.standard.set(pinned, forKey: "pinned") } }
     // A notification that the compact bar's drop turns into.
     struct DropAlert {
         let event: Event
@@ -135,7 +137,8 @@ final class Model: ObservableObject {
     /// Calendars a new event can go to (hidden ones are left out: it would not show up).
     var writableCalendars: [CalendarChoice] {
         calendars.filter { $0.allowsContentModifications && !hiddenCalendars.contains($0.calendarIdentifier) }
-            .map { CalendarChoice(id: $0.calendarIdentifier, title: $0.title, color: $0.color ?? .systemBlue) }
+            .map { CalendarChoice(id: $0.calendarIdentifier, title: $0.title, account: $0.source.title,
+                                  accountID: $0.source.sourceIdentifier, color: $0.color ?? .systemBlue) }
     }
 
     var preferredCalendarID: String {
@@ -157,7 +160,7 @@ final class Model: ObservableObject {
         event.endDate = new.end
         event.isAllDay = new.allDay
         // Replace whatever default alert the calendar puts on new events.
-        event.alarms = new.alertOffset.map { [EKAlarm(relativeOffset: $0)] } ?? []
+        event.alarms = new.alertOffsets.map { EKAlarm(relativeOffset: $0) }
         try store.save(event, span: .thisEvent)
         UserDefaults.standard.set(new.calendarID, forKey: "newEventCalendar")
         reload()

@@ -16,7 +16,7 @@ A calendar and countdown panel for the macOS desktop, or a small drop on the lef
 
 - Today's and coming events from the Calendar app, with a bar showing how far the day has gone. Choose which calendars are shown.
 - A month view, or a single date line: the font and the language are chosen separately.
-- New events from the **+** button, with an alert.
+- New events from the **+** button, in a calendar picked by account, with up to six alerts. With a place typed, one of them can be *Time to leave*: the drive from where you are (Apple Maps, needs location access) plus 5 minutes.
 - Any number of countdowns. The nearest one is in its own square; a pop-up appears when one reaches zero.
 - Pop-ups for Calendar alerts.
 - Opacity slider in *Settings → Colours*, remembered for each colour.
@@ -25,6 +25,7 @@ A calendar and countdown panel for the macOS desktop, or a small drop on the lef
 - File shelf above the batteries: drop files on it, open the destination, drag the header or the box to move or copy them all there (*Copy* / *Move*). In the drop look, dragging files to the drop brings out just the shelf, without the panel; close it with the cross. With files on it, *Mail* and *AirDrop* send them at once. Switch it off in *Settings → View*.
 - Application row: five places above the file shelf, ten with the second row, which appears with the sixth program. Click **+** to choose a program, click its icon to open it. Reorder, add and remove them in *Settings → Apps*, where the icons also come in three sizes.
 - Battery level of the Mac and of connected accessories.
+- The pin under **+** keeps the side panel open until you click it again.
 - Three looks (right-click → *Look*):
   - *Desktop widget*: sits on the desktop, drag it where you like.
   - *Side bar*: a narrow strip on the left edge with today's events; opens on hover.

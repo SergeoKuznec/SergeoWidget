@@ -103,7 +103,11 @@ final class EditorPanel: NSPanel {
         let anchor = min(max(along, highest), span - mouth / 2)
         let shape = DropShape(side: side, card: card, gap: max(gap, 0), anchor: anchor, mouth: mouth)
         setFrame(f, display: false)
-        let host = Hosting(rootView: DropView(state: drop, shape: shape, content: content))
+        drop.shape = shape
+        let resizing = content.environment(\.cardResized) { [weak self] height in
+            DispatchQueue.main.async { self?.resize(cardHeight: height) }
+        }
+        let host = Hosting(rootView: DropView(state: drop, shape: shape, content: AnyView(resizing)))
         host.sizingOptions = []
         contentView = host
         if takesKeyboard { makeKeyAndOrderFront(nil) } else { orderFrontRegardless() }
@@ -114,6 +118,23 @@ final class EditorPanel: NSPanel {
                 withAnimation(.timingCurve(0.35, 0.1, 0.25, 1, duration: Self.openTime)) { self.drop.progress = 1 }
             }
         }
+    }
+
+    /// The form grew or shrank: its top stays where it is, unless the bottom would leave the screen.
+    private func resize(cardHeight height: CGFloat) {
+        guard !closing, var shape = drop.shape, abs(height - shape.card.height) > 0.5 else { return }
+        let grown = height - shape.card.height
+        var f = frame
+        f.size.height += grown
+        f.origin.y -= grown
+        if let bottom = screen?.visibleFrame.minY, f.minY < bottom {
+            let up = bottom - f.minY
+            f.origin.y += up
+            if shape.side != .below { shape.anchor += up }   // the drop still goes back to its button
+        }
+        shape.card.height = height
+        drop.shape = shape
+        setFrame(f, display: true)
     }
 
     func dismiss() {
@@ -428,7 +449,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let inside = target.insetBy(dx: -2, dy: 0).contains(mouse)
         let busy = editor?.isVisible == true || reminder?.isVisible == true && model.barOpen
         if !inside { justCarried = false }
-        if inside && !model.barOpen && !justCarried {
+        if !model.barOpen && (model.pinned || inside && !justCarried) {
             awaySince = nil
             // The window grows at once; the view slides open inside it.
             let s = barScreen
@@ -437,7 +458,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.shelfShape = false
             model.barOpen = true
             model.barNear = true
-        } else if model.barOpen && !inside && !busy {
+        } else if model.barOpen && !inside && !busy && !model.pinned {
             // As long as chosen in the settings.
             guard let since = awaySince else { awaySince = Date(); return }
             guard Date().timeIntervalSince(since) >= model.hideDelay else { return }
@@ -997,7 +1018,7 @@ MainActor.assumeIsolated {
     if let out = option(args, "--snapshot-add") {
         _ = NSApplication.shared
         let form = AddEventForm(width: 320, accent: Color(nsColor: BatteryColor.mint.nsColor),
-                                calendars: [CalendarChoice(id: "1", title: "Home", color: .systemOrange)], calendarID: "1") { _ in nil }
+                                calendars: [CalendarChoice(id: "1", title: "Home", account: "iCloud", accountID: "a", color: .systemOrange)], calendarID: "1") { _ in nil }
         let host = NSHostingView(rootView: form)
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)

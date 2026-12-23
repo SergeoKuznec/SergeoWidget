@@ -218,6 +218,8 @@ struct SidebarView: View {
                     AgendaView(model: model, maxRows: agendaRows)
                         .onTapGesture(count: 2, perform: openCalendar)
                 }
+                // In the line of the first heading, right under the "+".
+                .overlay(alignment: .topTrailing) { PinButton(model: model).offset(y: -4) }
                 .clipped()
             if model.showApps { AppsRow(model: model, add: addApp) }
             FadeLine()

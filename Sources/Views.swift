@@ -95,6 +95,22 @@ struct AddSquare: View {
     }
 }
 
+/// Keeps the side panel open while the pointer is away. No outline, so that it takes little room.
+struct PinButton: View {
+    @ObservedObject var model: Model
+
+    var body: some View {
+        Image(systemName: model.pinned ? "pin.fill" : "pin")
+            .font(.system(size: 13, weight: .semibold))
+            .rotationEffect(.degrees(model.pinned ? 0 : 45))
+            .foregroundStyle(model.pinned ? Color(nsColor: model.batteryColor.nsColor) : Color.primary.opacity(0.6))
+            .frame(width: 30, height: 22)
+            .contentShape(Rectangle())
+            .onTapGesture { model.pinned.toggle() }
+            .help(model.pinned ? "Unpin: hide when the pointer leaves" : "Pin: keep the panel open")
+    }
+}
+
 struct MonthView: View {
     @ObservedObject var model: Model
     var addEvent: () -> Void
