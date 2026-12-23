@@ -35,7 +35,8 @@ enum PanelColor: String, CaseIterable {
         }
     }
 
-    private var tintOpacity: Double {
+    static let opacityRange = 0.1...1.0
+    var defaultOpacity: Double {
         switch self {
         case .standard: 0.93
         case .glass: 0.6   // the same as SergeoStat's bar, so the two look alike side by side
@@ -44,8 +45,23 @@ enum PanelColor: String, CaseIterable {
         }
     }
 
+    // Each colour remembers its own setting of the slider.
+    var opacityKey: String { "opacity.\(rawValue)" }
+    var opacity: Double {
+        let stored = UserDefaults.standard.object(forKey: opacityKey) as? Double ?? defaultOpacity
+        return min(Self.opacityRange.upperBound, max(Self.opacityRange.lowerBound, stored))
+    }
+    /// Only the glasses are frosted. The other colours, thinned, are simply see-through.
+    var blurs: Bool { isGlass }
+    /// How much of the frost stays: all of it for a glass as shipped, none at all at the slider's lowest, so
+    /// that what is behind shows sharp there and not as a smear.
+    var density: Double {
+        let low = Self.opacityRange.lowerBound
+        return min(1, max(0, (opacity - low) / (defaultOpacity - low)))
+    }
+
     var solid: Color { Color(.sRGB, red: rgb.0, green: rgb.1, blue: rgb.2, opacity: 1) }
-    var tint: Color { solid.opacity(tintOpacity) }
+    var tint: Color { solid.opacity(opacity) }
     /// For the flowing shapes; a blur is laid behind them separately where there is one.
     var flat: Color { tint }
     var text: Color { isLight ? Color(white: 0.08) : .white }
@@ -72,9 +88,10 @@ struct Blur: NSViewRepresentable {
     /// Any other outline, drawn at the view's full size; then the corner radii are not used.
     var outline: ((CGRect) -> Path)?
     var size = CGSize.zero
+    var density = 1.0
 
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
+    func makeNSView(context: Context) -> FrostView {
+        let view = FrostView()
         view.material = .hudWindow
         view.blendingMode = .behindWindow
         view.state = .active
@@ -82,9 +99,13 @@ struct Blur: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+    func updateNSView(_ view: FrostView, context: Context) {
         if outline != nil { view.maskImage = mask() }
+        view.isLight = light
         view.appearance = NSAppearance(named: light ? .vibrantLight : .vibrantDark)
+        view.density = density
+        // AppKit builds the material's layers a moment later.
+        DispatchQueue.main.async { view.density = density }
     }
 
     private func mask() -> NSImage {
@@ -114,17 +135,61 @@ struct Blur: NSViewRepresentable {
     }
 }
 
+/// The system's frosted glass, thinned the way SergeoStat thins it: less blur and none of the material's own
+/// paint, so that only our tint dims the background. The layers are AppKit internals; if their names change,
+/// the glass just stays as dense as the system draws it.
+final class FrostView: NSVisualEffectView {
+    var isLight = false
+    // 1 is the material as AppKit draws it, 0 the clearest frost.
+    var density = 1.0 { didSet { frost() } }
+    private var frosted = false
+    private var systemBlur: Double?
+
+    override func updateLayer() {
+        super.updateLayer()
+        frost()
+    }
+
+    private func frost() {
+        // A glass that was never thinned is left exactly as AppKit built it.
+        guard density < 1 || frosted else { return }
+        var layers = layer?.sublayers ?? []
+        while let next = layers.popLast() {
+            layers += next.sublayers ?? []
+            switch next.name {
+            case "fill", "tone":
+                next.isHidden = density == 0
+                next.opacity = Float(density)
+                frosted = true
+            case "backdrop":
+                // Writing a key path through a missing filter raises an exception: look for the filter first.
+                let blur = next.filters?.compactMap { $0 as? NSObject }.first { $0.value(forKey: "name") as? String == "gaussianBlur" }
+                guard let blur, let radius = blur.value(forKey: "inputRadius") as? Double else { break }
+                let system = systemBlur ?? radius
+                systemBlur = system
+                next.setValue(system * density, forKeyPath: "filters.gaussianBlur.inputRadius")
+                frosted = true
+            default: break
+            }
+        }
+        // Back at full density everything is restored.
+        if density >= 1 { frosted = false }
+    }
+}
+
 struct PanelBackground: View {
     let color: PanelColor
     var leading: CGFloat = 22
     var trailing: CGFloat = 22
+    // Read when the parent draws, so that moving the slider redraws the background.
+    var opacity = PanelColor.current.opacity
 
     var body: some View {
         ZStack {
-            if color.isGlass { Blur(light: color.isLight, leading: leading, trailing: trailing).id(color) }
+            if color.blurs { Blur(light: color.isLight, leading: leading, trailing: trailing, density: color.density).id(color) }
             UnevenRoundedRectangle(topLeadingRadius: leading, bottomLeadingRadius: leading,
                                    bottomTrailingRadius: trailing, topTrailingRadius: trailing)
-                .fill(color.tint)
+                .fill(color.solid.opacity(opacity))
         }
     }
 }

@@ -16,8 +16,9 @@ struct AppsRow: View {
         VStack(spacing: 4) {
             ForEach(0..<Self.rows(model.apps.count), id: \.self) { row in
                 HStack(spacing: 0) {
-                    ForEach(0..<Self.perRow, id: \.self) { place(row * Self.perRow + $0).frame(maxWidth: .infinity) }
+                    ForEach(0..<Self.perRow, id: \.self) { place(row * Self.perRow + $0).frame(maxWidth: slot) }
                 }
+                .frame(maxWidth: .infinity)
                 .zIndex(bounced.map { $0 / Self.perRow == row } == true ? 1 : 0)
             }
         }
@@ -25,22 +26,27 @@ struct AppsRow: View {
         .spot("apps")
     }
 
+    /// The icons stand close together in the middle, with the same gap at every size. Each carries a clear
+    /// margin of its own, about a tenth of its side all round, which is why the step is less than the side.
+    private var slot: CGFloat { CGFloat(model.appSize) * 0.81 + 13 }
+
     private func place(_ i: Int) -> some View {
         let path = i < model.apps.count ? model.apps[i] : nil
+        let side = CGFloat(model.appSize)
         return ZStack {
             Group {
                 if let path {
                     Image(nsImage: AppList.icon(path)).resizable()
-                        .frame(width: 62, height: 62)
+                        .frame(width: side, height: side)
                 } else {
                     ZStack {
                         SquareGauge(radius: 11).stroke(Color.primary.opacity(0.14), lineWidth: 2.5)
                         Image(systemName: "plus").font(.system(size: 17, weight: .semibold)).opacity(0.7)
                     }
-                    .frame(width: 50, height: 50)
+                    .frame(width: side - 12, height: side - 12)
                 }
             }
-            .frame(width: 60, height: 62)
+            .frame(width: min(60, side), height: side)
             .scaleEffect(bounced == i ? size : 1)
             .offset(y: bounced == i ? lift : 0)
             .contentShape(Rectangle())

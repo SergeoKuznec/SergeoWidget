@@ -14,7 +14,14 @@ struct SidebarView: View {
 
     static func thin(compact: Bool) -> CGFloat { compact ? 40 : 64 }
     private var thin: CGFloat { Self.thin(compact: model.barCompact) }
-    static let wide: CGFloat = 330
+    /// The speeds and curves of SergeoStat's drop, so that the two move alike.
+    static let openTime = 0.9, closeTime = 0.6
+    static func flow(_ opening: Bool) -> Animation {
+        opening ? .timingCurve(0.35, 0.1, 0.25, 1, duration: openTime) : .timingCurve(0.45, 0, 0.55, 1, duration: closeTime)
+    }
+    /// The opened panel: the usual width, or one that reaches further, up to where a window's content
+    /// begins beside a side column.
+    static var wide: CGFloat { UserDefaults.standard.bool(forKey: "barWide") ? 378 : 330 }
 
     private var accent: Color { Color(nsColor: model.batteryColor.nsColor) }
 
@@ -40,7 +47,7 @@ struct SidebarView: View {
         .clipShape(shape)
         .background(PanelBackground(color: model.panelColor, leading: 0, trailing: 18))
         .overlay(shape.strokeBorder(Color.primary.opacity(0.10)))
-        .animation(.easeInOut(duration: 0.3), value: model.barOpen)
+        .animation(Self.flow(model.barOpen), value: model.barOpen)
     }
 
     /// Compact look: a drop in the middle of the edge; the panel flows out of it.
@@ -49,23 +56,24 @@ struct SidebarView: View {
         let out = model.barOpen || model.dropAlertOut || model.shelfCard
         let card = model.shelfShape && !model.barOpen ? ShelfCard.size : nil
         let shape = Morph(open: out ? 1 : 0, swell: model.barNear || out ? 1 : 0, target: alert?.size ?? card,
-                          bend: model.barNear && !out ? model.barBend : 0)
+                          bend: model.barNear && !out ? model.barBend : 0, brow: model.barBrow)
         let target = alert?.size ?? card
         return ZStack(alignment: .leading) {
             // Frosted glass under the opened drop; it follows in once the drop has flowed out.
-            if model.panelColor.isGlass {
+            if model.panelColor.blurs {
                 Blur(light: model.panelColor.isLight, leading: 0, trailing: 0,
-                     outline: { Morph(open: 1, swell: 1, target: target).path(in: $0) },
-                     size: CGSize(width: Self.wide, height: height))
+                     outline: { Morph(open: 1, swell: 1, target: target, brow: model.barBrow).path(in: $0) },
+                     size: CGSize(width: Self.wide, height: height), density: model.panelColor.density)
                     .opacity(out ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.18).delay(out ? 0.3 : 0), value: out)
+                    .animation(.easeInOut(duration: 0.3).delay(out ? Self.openTime * 0.55 : 0), value: out)
                     .allowsHitTesting(false)
             }
-            shape.fill(ink)
+            // The closed drop stays solid enough to be found, however see-through the panel is set.
+            shape.fill(out ? ink : model.panelColor.solid.opacity(max(0.6, model.panelOpacity)))
             shape.stroke(Color.primary.opacity(0.14))
             details
                 .opacity(model.barOpen ? 1 : 0)
-                .animation(.easeInOut(duration: 0.18).delay(model.barOpen ? 0.25 : 0), value: model.barOpen)
+                .animation(.easeInOut(duration: 0.3).delay(model.barOpen ? Self.openTime * 0.5 : 0), value: model.barOpen)
                 .allowsHitTesting(model.barOpen)
                 .clipShape(shape)
             Group {
@@ -77,7 +85,9 @@ struct SidebarView: View {
                     Circle().fill(accent).frame(width: model.barNear ? 8 : 6, height: model.barNear ? 8 : 6)
                 }
             }
-            .offset(x: model.barNear ? 9 : 2, y: model.barNear && !out ? model.barBend : 0)
+            .offset(x: model.barBrow
+                        ? (model.showShelf && !model.shelf.isEmpty ? (model.barNear ? 4.5 : 2) : (model.barNear ? 7.5 : 6))
+                        : (model.barNear ? 9 : 2), y: model.barNear && !out ? model.barBend : 0)
             .opacity(out ? 0 : 1)
             if model.shelfShape && !model.barOpen {
                 ShelfCard(model: model) { model.shelfCard = false }
@@ -95,11 +105,18 @@ struct SidebarView: View {
             }
         }
         .frame(width: Self.wide, height: height, alignment: .leading)
-        .animation(.easeInOut(duration: 0.42), value: model.barOpen)
+        .animation(Self.flow(model.barOpen), value: model.barOpen)
         .animation(.easeInOut(duration: 0.55), value: model.dropAlertOut)
         .animation(.easeInOut(duration: 0.42), value: model.shelfCard)
         .animation(.spring(response: 0.35, dampingFraction: 0.6), value: model.barNear)
         .animation(.spring(response: 0.3, dampingFraction: 0.55), value: model.barBend)
+    }
+
+    /// How many events fit above the program row, the shelf and the batteries.
+    private var agendaRows: Int {
+        let apps: CGFloat = model.showApps ? CGFloat(AppsRow.rows(model.apps.count)) * (CGFloat(model.appSize) + 4) + 10 : 0
+        let fixed: CGFloat = model.showShelf ? 320 : 230
+        return max(4, Int((height - fixed - apps) / 52))
     }
 
     // MARK: thin strip
@@ -185,18 +202,14 @@ struct SidebarView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 GearSquare(action: openSettings)
-                Text(model.dateStyle.text(model.now))
-                    .font(model.dateStyle.font(size: 18 * model.dateScale))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.4)
-                    .frame(maxWidth: .infinity)
+                DateTitle(model: model)
                 AddSquare(action: addEvent)
             }
             FadeLine()
             // The list gets whatever height is left; the rest is cut off at its bottom.
             Color.clear
                 .overlay(alignment: .top) {
-                    AgendaView(model: model, maxRows: max(4, Int((height - (model.showShelf ? 320 : 230) - (model.showApps ? CGFloat(AppsRow.rows(model.apps.count)) * 66 + 10 : 0)) / 52)))
+                    AgendaView(model: model, maxRows: agendaRows)
                         .onTapGesture(count: 2, perform: openCalendar)
                 }
                 .clipped()

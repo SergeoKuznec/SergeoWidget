@@ -9,6 +9,7 @@ rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS"
 cp Info.plist "$APP/Contents/"
 mkdir -p "$APP/Contents/Resources"
 cp -X -R Fonts "$APP/Contents/Resources/"
+cp -X icon/AppIcon.icns "$APP/Contents/Resources/"
 xattr -cr "$APP"
 # Command Line Tools without Xcode may lack the SwiftUI macros of the newest SDK; the 26 SDK builds without them.
 CLT=/Library/Developer/CommandLineTools

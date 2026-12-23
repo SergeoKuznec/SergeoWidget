@@ -28,6 +28,7 @@ struct SettingsView: View {
     @ObservedObject var model: Model
     var setLook: (Int) -> Void = { _ in }
     var setWidth: (Double) -> Void = { _ in }
+    var setBarWide: (Bool) -> Void = { _ in }
     var testReminder: () -> Void = {}
     var checkUpdates: () -> Void = {}
     var quit: () -> Void = {}
@@ -36,7 +37,7 @@ struct SettingsView: View {
     @State var page = 0
     @State private var changes = 0   // redraws what the model does not publish
 
-    static let size = CGSize(width: 400, height: 460)
+    static let size = CGSize(width: 400, height: 590)
     private var accent: Color { Color(nsColor: model.batteryColor.nsColor) }
 
     var body: some View {
@@ -71,7 +72,17 @@ struct SettingsView: View {
         chips([("Widget", 0), ("Side bar", 1), ("Drop", 2)],
               selected: !model.sidebar ? 0 : model.barCompact ? 2 : 1, pick: setLook)
         heading("Panel width")
-        chips([("×1", 1.0), ("×1.2", 1.2), ("×1.5", 1.5)], selected: model.widthScale, pick: setWidth)
+        if model.sidebar {
+            chips([("Normal", false), ("Wide", true)], selected: model.barWide, pick: setBarWide)
+            if model.barCompact {
+                heading("Closed shape")
+                chips([("Drop", false), ("Brow", true)], selected: model.barBrow) { model.barBrow = $0 }
+            }
+            heading("Hide when the pointer leaves")
+            chips(Model.hideDelays, selected: model.hideDelay) { model.hideDelay = $0; changes += 1 }
+        } else {
+            chips([("×1", 1.0), ("×1.2", 1.2), ("×1.5", 1.5)], selected: model.widthScale, pick: setWidth)
+        }
         row("Show tomorrow", model.showTomorrow) { model.showTomorrow.toggle() }
         row("Show later days", model.showLater) { model.showLater.toggle() }
         row("Device batteries", model.showBatteries) { model.showBatteries.toggle() }
@@ -87,15 +98,21 @@ struct SettingsView: View {
             model.dateScale = $0
             model.compactDate = true
         }
-        ForEach(["Fonts", "Languages"], id: \.self) { group in
-            heading(group)
-            let styles = group == "Fonts" ? DateStyle.fonts : DateStyle.languages
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible())], spacing: 6) {
-                ForEach(styles, id: \.self) { style in
-                    chip(style.title, on: model.dateStyle == style) {
-                        model.dateStyle = style
-                        model.compactDate = true
-                    }
+        heading("Font")
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible())], spacing: 6) {
+            ForEach(DateStyle.allCases, id: \.self) { style in
+                chip(style.title, on: model.dateStyle == style) {
+                    model.dateStyle = style
+                    model.compactDate = true
+                }
+            }
+        }
+        heading("Language")
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible())], spacing: 6) {
+            ForEach(DateLanguage.allCases, id: \.self) { language in
+                chip(language.title, on: model.dateLanguage == language) {
+                    model.dateLanguage = language
+                    model.compactDate = true
                 }
             }
         }
@@ -107,6 +124,16 @@ struct SettingsView: View {
             ForEach(PanelColor.allCases, id: \.self) { c in
                 swatch(c.title, c.swatch, on: model.panelColor == c) { model.panelColor = c }
             }
+        }
+        heading("Opacity \(Int((model.panelOpacity * 100).rounded()))%")
+        HStack(spacing: 10) {
+            Slider(value: Binding(get: { model.panelOpacity }, set: { model.panelOpacity = $0 }), in: PanelColor.opacityRange)
+                .tint(accent)
+            chip("Reset", on: false) {
+                UserDefaults.standard.removeObject(forKey: model.panelColor.opacityKey)
+                model.panelOpacity = model.panelColor.defaultOpacity
+            }
+            .frame(width: 70)
         }
         heading("Battery and bar colour")
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible())], spacing: 6) {
@@ -138,6 +165,8 @@ struct SettingsView: View {
 
     @ViewBuilder private var apps: some View {
         row("Application row", model.showApps) { model.showApps.toggle() }
+        heading("Icon size")
+        chips(Model.appSizes, selected: model.appSize) { model.appSize = $0 }
         heading("Programs \(model.apps.count) of \(AppsRow.places)")
         ForEach(Array(model.apps.enumerated()), id: \.element) { i, path in
             HStack(spacing: 8) {

@@ -61,24 +61,38 @@ final class Model: ObservableObject {
     // Options from the right-click menu.
     @Published var showTomorrow = Model.flag("showTomorrow", true) { didSet { UserDefaults.standard.set(showTomorrow, forKey: "showTomorrow") } }
     @Published var showLater = Model.flag("showLater", true) { didSet { UserDefaults.standard.set(showLater, forKey: "showLater") } }
-    @Published var compactDate = Model.flag("compactDate", false) { didSet { UserDefaults.standard.set(compactDate, forKey: "compactDate"); monthOffset = 0 } }
+    @Published var compactDate = Model.flag("compactDate", true) { didSet { UserDefaults.standard.set(compactDate, forKey: "compactDate"); monthOffset = 0 } }
     @Published var showBatteries = Model.flag("showBatteries", true) { didSet { UserDefaults.standard.set(showBatteries, forKey: "showBatteries") } }
-    @Published var batteryScale = UserDefaults.standard.object(forKey: "batteryScale") as? Double ?? 1.5 { didSet { UserDefaults.standard.set(batteryScale, forKey: "batteryScale") } }
+    @Published var batteryScale = UserDefaults.standard.object(forKey: "batteryScale") as? Double ?? 2 { didSet { UserDefaults.standard.set(batteryScale, forKey: "batteryScale") } }
     @Published var showShelf = Model.flag("showShelf", true) { didSet { UserDefaults.standard.set(showShelf, forKey: "showShelf") } }
-    @Published var shelfMoves = Model.flag("shelfMoves", false) { didSet { UserDefaults.standard.set(shelfMoves, forKey: "shelfMoves") } }
+    @Published var shelfMoves = Model.flag("shelfMoves", true) { didSet { UserDefaults.standard.set(shelfMoves, forKey: "shelfMoves") } }
     @Published var shelf = (UserDefaults.standard.stringArray(forKey: "shelf") ?? []).map { URL(fileURLWithPath: $0) } { didSet { UserDefaults.standard.set(shelf.map(\.path), forKey: "shelf") } }
     func addToShelf(_ urls: [URL]) {
         for url in urls where url.isFileURL && !shelf.contains(where: { $0.path == url.path }) { shelf.append(url) }
     }
     @Published var showApps = Model.flag("showApps", true) { didSet { UserDefaults.standard.set(showApps, forKey: "showApps") } }
     @Published var apps = (UserDefaults.standard.stringArray(forKey: "apps") ?? []).filter { FileManager.default.fileExists(atPath: $0) } { didSet { UserDefaults.standard.set(apps, forKey: "apps") } }
-    @Published var panelColor = PanelColor.current { didSet { UserDefaults.standard.set(panelColor.rawValue, forKey: "panelColor") } }
+    @Published var panelColor = PanelColor.current { didSet { UserDefaults.standard.set(panelColor.rawValue, forKey: "panelColor"); panelOpacity = panelColor.opacity } }
+    /// The slider's value for the chosen colour.
+    @Published var panelOpacity = PanelColor.current.opacity {
+        didSet { if panelOpacity != panelColor.opacity { UserDefaults.standard.set(panelOpacity, forKey: panelColor.opacityKey) } }
+    }
     @Published var batteryColor = BatteryColor(rawValue: UserDefaults.standard.string(forKey: "batteryColor") ?? "") ?? .mint { didSet { UserDefaults.standard.set(batteryColor.rawValue, forKey: "batteryColor") } }
     // The old on/off "wide" option becomes ×1.5.
-    @Published var widthScale = UserDefaults.standard.object(forKey: "widthScale") as? Double ?? (Model.flag("wide", false) ? 1.5 : 1) { didSet { UserDefaults.standard.set(widthScale, forKey: "widthScale") } }
+    @Published var widthScale = UserDefaults.standard.object(forKey: "widthScale") as? Double ?? (Model.flag("wide", false) ? 1.5 : 1.2) { didSet { UserDefaults.standard.set(widthScale, forKey: "widthScale") } }
     var width: CGFloat { 320 * widthScale }
-    @Published var dateStyle = DateStyle(rawValue: UserDefaults.standard.string(forKey: "dateStyle") ?? "") ?? .standard { didSet { UserDefaults.standard.set(dateStyle.rawValue, forKey: "dateStyle") } }
-    @Published var dateScale = UserDefaults.standard.object(forKey: "dateScale") as? Double ?? 1 { didSet { UserDefaults.standard.set(dateScale, forKey: "dateScale") } }
+    static let appSizes: [(String, Double)] = [("Small", 40), ("Medium", 50), ("Large", 62)]
+    @Published var appSize = UserDefaults.standard.object(forKey: "appSize") as? Double ?? 62 { didSet { UserDefaults.standard.set(appSize, forKey: "appSize") } }
+    /// Seconds the opened panel stays after the pointer has left it.
+    static let hideDelays: [(String, Double)] = [("At once", 0), ("0.5 s", 0.5), ("1 s", 1), ("2 s", 2)]
+    @Published var hideDelay = UserDefaults.standard.object(forKey: "hideDelay") as? Double ?? 0.5 { didSet { UserDefaults.standard.set(hideDelay, forKey: "hideDelay") } }
+    @Published var barBrow = UserDefaults.standard.bool(forKey: "barBrow") { didSet { UserDefaults.standard.set(barBrow, forKey: "barBrow"); barBend = 0 } }
+    // The side bar and the drop have two widths of their own; see SidebarView.wide.
+    @Published var barWide = UserDefaults.standard.bool(forKey: "barWide") { didSet { UserDefaults.standard.set(barWide, forKey: "barWide") } }
+    @Published var dateStyle = DateStyle(rawValue: UserDefaults.standard.string(forKey: "dateStyle") ?? "") ?? .ubuntu { didSet { UserDefaults.standard.set(dateStyle.rawValue, forKey: "dateStyle"); UserDefaults.standard.set(dateLanguage.rawValue, forKey: "dateLanguage") } }
+    // Until 2.5 the language was one of the "styles": such a choice is read from there.
+    @Published var dateLanguage = DateLanguage(rawValue: UserDefaults.standard.string(forKey: "dateLanguage") ?? UserDefaults.standard.string(forKey: "dateStyle") ?? "") ?? .english { didSet { UserDefaults.standard.set(dateLanguage.rawValue, forKey: "dateLanguage") } }
+    @Published var dateScale = UserDefaults.standard.object(forKey: "dateScale") as? Double ?? 1.5 { didSet { UserDefaults.standard.set(dateScale, forKey: "dateScale") } }
     // The panel rises a little while the countdown drawer is out. Drawn inside the window:
     // moving the window itself steps point by point and looks jerky.
     static let lift: CGFloat = 6
@@ -86,8 +100,8 @@ final class Model: ObservableObject {
     var liftDuration = 0.0
     @Published var showAlerts = Model.flag("showAlerts", true) { didSet { UserDefaults.standard.set(showAlerts, forKey: "showAlerts") } }
     @Published var alertSound = Model.flag("alertSound", true) { didSet { UserDefaults.standard.set(alertSound, forKey: "alertSound") } }
-    @Published var sidebar = Model.flag("sidebar", false) { didSet { UserDefaults.standard.set(sidebar, forKey: "sidebar") } }
-    @Published var barCompact = Model.flag("barCompact", false) { didSet { UserDefaults.standard.set(barCompact, forKey: "barCompact") } }
+    @Published var sidebar = Model.flag("sidebar", true) { didSet { UserDefaults.standard.set(sidebar, forKey: "sidebar") } }
+    @Published var barCompact = Model.flag("barCompact", true) { didSet { UserDefaults.standard.set(barCompact, forKey: "barCompact") } }
     @Published var shelfCard = false    // the small file shelf has flowed out of the drop
     @Published var shelfShape = false   // the drop's shape is that card's, also while it flows back
     @Published var barOpen = false

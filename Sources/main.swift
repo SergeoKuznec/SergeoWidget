@@ -350,7 +350,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func leanDrop() {
         guard model.sidebar, model.barCompact, !model.barOpen else { return }
         let offset = barScreen.midY - NSEvent.mouseLocation.y
-        let lean = model.barNear ? min(Morph.maxBend, max(-Morph.maxBend, offset)) : 0
+        let lean = model.barNear && !model.barBrow ? min(Morph.maxBend, max(-Morph.maxBend, offset)) : 0
         if abs(model.barBend - lean) >= 1 { model.barBend = lean }
     }
 
@@ -395,14 +395,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.barOpen = true
             model.barNear = true
         } else if model.barOpen && !inside && !busy {
-            // A short grace time, so a slip of the mouse does not close it.
+            // As long as chosen in the settings.
             guard let since = awaySince else { awaySince = Date(); return }
-            guard Date().timeIntervalSince(since) > 0.35 else { return }
+            guard Date().timeIntervalSince(since) >= model.hideDelay else { return }
             awaySince = nil
             model.barOpen = false
             model.barNear = false
             panel.ignoresMouseEvents = model.barCompact
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + SidebarView.closeTime + 0.03) { [weak self] in
                 guard let self, self.model.sidebar, !self.model.barOpen else { return }
                 self.placeBar()
             }
@@ -452,14 +452,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         add(menu, "Show later days", #selector(toggleLater)).state = model.showLater ? .on : .off
         add(menu, "Date only instead of calendar", #selector(toggleCompact)).state = model.compactDate ? .on : .off
         let styles = NSMenu()
-        for (header, group) in [("Fonts", DateStyle.fonts), ("Languages", DateStyle.languages)] {
-            if header != "Fonts" { styles.addItem(.separator()) }
-            styles.addItem(.sectionHeader(title: header))
-            for style in group {
-                let item = add(styles, style.title, #selector(setDateStyle(_:)))
-                item.representedObject = style.rawValue
-                item.state = model.dateStyle == style ? .on : .off
-            }
+        styles.addItem(.sectionHeader(title: "Fonts"))
+        for style in DateStyle.allCases {
+            let item = add(styles, style.title, #selector(setDateStyle(_:)))
+            item.representedObject = style.rawValue
+            item.state = model.dateStyle == style ? .on : .off
+        }
+        styles.addItem(.separator())
+        styles.addItem(.sectionHeader(title: "Languages"))
+        for language in DateLanguage.allCases {
+            let item = add(styles, language.title, #selector(setDateLanguage(_:)))
+            item.representedObject = language.rawValue
+            item.state = model.dateLanguage == language ? .on : .off
         }
         menu.addItem(withTitle: "Date font", action: nil, keyEquivalent: "").submenu = styles
         let dateSizes = NSMenu()
@@ -470,12 +474,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         menu.addItem(withTitle: "Date size", action: nil, keyEquivalent: "").submenu = dateSizes
         let widths = NSMenu()
-        for (title, scale) in [("×1 (standard)", 1.0), ("×1.2", 1.2), ("×1.5", 1.5)] {
-            let item = add(widths, title, #selector(setWidthScale(_:)))
-            item.representedObject = scale
-            item.state = model.widthScale == scale ? .on : .off
+        if model.sidebar {
+            for (title, wide) in [("Normal", false), ("Wide", true)] {
+                let item = add(widths, title, #selector(setBarWidth(_:)))
+                item.representedObject = wide
+                item.state = model.barWide == wide ? .on : .off
+            }
+        } else {
+            for (title, scale) in [("×1 (standard)", 1.0), ("×1.2", 1.2), ("×1.5", 1.5)] {
+                let item = add(widths, title, #selector(setWidthScale(_:)))
+                item.representedObject = scale
+                item.state = model.widthScale == scale ? .on : .off
+            }
         }
         menu.addItem(withTitle: "Panel width", action: nil, keyEquivalent: "").submenu = widths
+        if model.sidebar {
+            let delays = NSMenu()
+            for (title, seconds) in Model.hideDelays {
+                let item = add(delays, title, #selector(setHideDelay(_:)))
+                item.representedObject = seconds
+                item.state = model.hideDelay == seconds ? .on : .off
+            }
+            menu.addItem(withTitle: "Hide after", action: nil, keyEquivalent: "").submenu = delays
+        }
+        if model.sidebar && model.barCompact {
+            let shapes = NSMenu()
+            for (title, brow) in [("Drop", false), ("Brow", true)] {
+                let item = add(shapes, title, #selector(setShape(_:)))
+                item.representedObject = brow
+                item.state = model.barBrow == brow ? .on : .off
+            }
+            menu.addItem(withTitle: "Closed shape", action: nil, keyEquivalent: "").submenu = shapes
+        }
         add(menu, "Application row", #selector(toggleAppRow)).state = model.showApps ? .on : .off
         add(menu, "File shelf", #selector(toggleShelf)).state = model.showShelf ? .on : .off
         add(menu, "Device batteries", #selector(toggleBatteries)).state = model.showBatteries ? .on : .off
@@ -533,6 +563,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.dateStyle = DateStyle(rawValue: item.representedObject as! String)!
         model.compactDate = true
     }
+    @objc func setDateLanguage(_ item: NSMenuItem) {
+        model.dateLanguage = DateLanguage(rawValue: item.representedObject as! String)!
+        model.compactDate = true
+    }
     @objc func setDateScale(_ item: NSMenuItem) {
         model.dateScale = item.representedObject as! Double
         model.compactDate = true
@@ -545,6 +579,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.panelColor = PanelColor(rawValue: item.representedObject as! String)!
     }
     @objc func setWidthScale(_ item: NSMenuItem) { model.widthScale = item.representedObject as! Double }
+    @objc func setShape(_ item: NSMenuItem) { model.barBrow = item.representedObject as! Bool }
+    @objc func setHideDelay(_ item: NSMenuItem) { model.hideDelay = item.representedObject as! Double }
+    @objc func setBarWidth(_ item: NSMenuItem) {
+        closeDrawers()
+        model.barWide = item.representedObject as! Bool
+        placeBar()
+    }
     @objc func setLook(_ item: NSMenuItem) {
         let look = item.representedObject as! Int
         model.barCompact = look == 2
@@ -620,6 +661,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.model.sidebar = look != 0
             self.applyMode()
             self.reopenSettings()
+        }
+        view.setBarWide = { [weak self] wide in
+            self?.closeDrawers()
+            self?.model.barWide = wide
+            self?.placeBar()
+            self?.reopenSettings()
         }
         view.setWidth = { [weak self] scale in
             self?.closeDrawers()
@@ -864,7 +911,7 @@ MainActor.assumeIsolated {
         // Demo data only: renders the panel to a PNG without calendar access.
         _ = NSApplication.shared
         // Argument domain lives in memory only: a snapshot never changes the saved options.
-        UserDefaults.standard.setVolatileDomain(["compactDate": args.contains("--compact"), "showTomorrow": true, "showLater": true, "showBatteries": true, "dateStyle": option(args, "--style") ?? "standard", "dateScale": Double(option(args, "--date-scale") ?? "") ?? 1, "widthScale": args.contains("--wide") ? 1.5 : 1.0, "panelColor": option(args, "--panel-color") ?? "standard", "batteryColor": "mint", "batteryScale": args.contains("--large") ? 2.0 : args.contains("--small") ? 1.0 : 1.5],
+        UserDefaults.standard.setVolatileDomain(["compactDate": args.contains("--compact"), "showTomorrow": true, "showLater": true, "showBatteries": true, "dateStyle": option(args, "--style") ?? "standard", "dateLanguage": option(args, "--language") ?? "english", "dateScale": Double(option(args, "--date-scale") ?? "") ?? 1, "widthScale": args.contains("--wide") ? 1.5 : 1.0, "panelColor": option(args, "--panel-color") ?? "standard", "batteryColor": "mint", "batteryScale": args.contains("--large") ? 2.0 : args.contains("--small") ? 1.0 : 1.5],
                                                 forName: UserDefaults.argumentDomain)
         let model = Model()
         model.fillDemo()
@@ -989,7 +1036,7 @@ MainActor.assumeIsolated {
     }
     if let out = option(args, "--snapshot-apps") {
         _ = NSApplication.shared
-        UserDefaults.standard.setVolatileDomain(["apps": ["Calendar", "Notes", "Mail", "Maps", "Music", "Photos"].map { "/System/Applications/\($0).app" }, "panelColor": "standard"],
+        UserDefaults.standard.setVolatileDomain(["apps": ["Calendar", "Notes", "Mail", "Maps", "Music", "Photos"].map { "/System/Applications/\($0).app" }, "panelColor": "standard", "appSize": Double(option(args, "--app-size") ?? "") ?? 62],
                                                 forName: UserDefaults.argumentDomain)
         let model = Model()
         let both = VStack(spacing: 16) {
@@ -1038,7 +1085,7 @@ MainActor.assumeIsolated {
         if let stages = option(args, "--snapshot-drop-stages") {
             let row = HStack(spacing: 24) {
                 ForEach(Array([(0.0, 0.0, 0.0), (0, 1, -55), (0, 1, 0), (0, 1, 55), (0.35, 1, 0), (1, 1, 0)].enumerated()), id: \.offset) { _, v in
-                    Morph(open: v.0, swell: v.1, bend: v.2).fill(Color(red: 0.09, green: 0.10, blue: 0.13)).frame(width: SidebarView.wide, height: 700)
+                    Morph(open: v.0, swell: v.1, bend: v.2, brow: args.contains("--brow")).fill(Color(red: 0.09, green: 0.10, blue: 0.13)).frame(width: SidebarView.wide, height: 700)
                 }
             }
             .padding(20).background(Color(red: 0.55, green: 0.65, blue: 0.8))

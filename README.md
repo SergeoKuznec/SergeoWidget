@@ -15,19 +15,20 @@ A calendar and countdown panel for the macOS desktop, or a small drop on the lef
 ## Features
 
 - Today's and coming events from the Calendar app, with a bar showing how far the day has gone. Choose which calendars are shown.
-- A month view, or a single date line in one of several fonts and languages.
+- A month view, or a single date line: the font and the language are chosen separately.
 - New events from the **+** button, with an alert.
 - Any number of countdowns. The nearest one is in its own square; a pop-up appears when one reaches zero.
 - Pop-ups for Calendar alerts.
+- Opacity slider in *Settings → Colours*, remembered for each colour.
 - Panel colour (right-click → *Panel colour*): Glass (the default, the same as the SergeoStat bar), the standard dark blue, black, graphite, navy, blue, green, burgundy, purple, and two more glasses.
 - Settings window (the gear next to **+**, or right-click → *Settings…*): all options with square switches; it stays open while you change them.
 - File shelf above the batteries: drop files on it, open the destination, drag the header or the box to move or copy them all there (*Copy* / *Move*). In the drop look, dragging files to the drop brings out just the shelf, without the panel; close it with the cross. Switch it off in *Settings → View*.
-- Application row: five places above the file shelf, ten with the second row, which appears with the sixth program. Click **+** to choose a program, click its icon to open it. Reorder, add and remove them in *Settings → Apps*.
+- Application row: five places above the file shelf, ten with the second row, which appears with the sixth program. Click **+** to choose a program, click its icon to open it. Reorder, add and remove them in *Settings → Apps*, where the icons also come in three sizes.
 - Battery level of the Mac and of connected accessories.
 - Three looks (right-click → *Look*):
   - *Desktop widget*: sits on the desktop, drag it where you like.
   - *Side bar*: a narrow strip on the left edge with today's events; opens on hover.
-  - *Side bar compact*: only a drop in the middle of the left edge. It swells when the pointer comes near and leans after it up and down like water, flows out into the panel, and turns into the notification when there is one.
+  - *Side bar compact* (how a fresh install starts): only a drop in the middle of the left edge. It swells when the pointer comes near and leans after it up and down like water, flows out into the panel, and turns into the notification when there is one. *Closed shape* turns the drop into a *Brow*, a thin flat tab like the SergeoStat bar. *Panel width* offers a normal and a wide panel for both, and *Hide after* sets how soon the panel goes away once the pointer leaves: at once, or after 0.5, 1 or 2 seconds.
 
 ## Build and install
 

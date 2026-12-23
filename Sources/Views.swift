@@ -22,14 +22,9 @@ struct PanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if model.compactDate {
-                // Shrinks instead of wrapping when the chosen size is wider than the panel.
                 HStack(spacing: 8) {
                     GearSquare(action: openSettings)
-                    Text(model.dateStyle.text(model.now))
-                        .font(model.dateStyle.font(size: 18 * model.dateScale))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.4)
-                        .frame(maxWidth: .infinity)
+                    DateTitle(model: model)
                     AddSquare(action: addEvent)
                 }
             } else {
