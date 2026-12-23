@@ -13,10 +13,12 @@ final class DragPanel: NSPanel {
     var onDragEnd: () -> Void = {}
     var canDrag = true
     var onMenu: (NSEvent) -> Void = { _ in }
+    var onDropCarry: (NSEvent) -> Bool = { _ in false }
     private var grab: NSPoint?   // mouse position inside the window at mouse down
     private var dragging = false
 
     override func sendEvent(_ event: NSEvent) {
+        if onDropCarry(event) { return }
         switch event.type {
         case .rightMouseDown:
             onMenu(event)
@@ -204,6 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, let host else { return }
             NSMenu.popUpContextMenu(self.buildMenu(), with: event, for: host)
         }
+        panel.onDropCarry = { [weak self] event in self?.carryDrop(event) ?? false }
 
         place()
         panel.orderFrontRegardless()
@@ -220,7 +223,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         RunLoop.main.add(hover, forMode: .common)
         // The timer is too coarse for the drop to follow the pointer smoothly.
         NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
-            MainActor.assumeIsolated { if self?.model.barNear == true { self?.leanDrop() } }
+            // Also opens the closed drop the moment the pointer touches it, without waiting for the timer.
+            MainActor.assumeIsolated {
+                guard let self, self.model.sidebar, self.model.barCompact, !self.model.barOpen else { return }
+                self.checkHover()
+            }
         }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkAlerts() }
@@ -277,6 +284,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: side bar
 
     private var barScreen: NSRect { (panel.screen ?? NSScreen.screens[0]).visibleFrame }
+    private var carried: (mouse: CGFloat, offset: CGFloat)?   // the drop is being dragged
+    private var justCarried = false                          // the drop was just let go: no opening until the pointer leaves
     private var awaySince: Date?
     private var idleDrag = NSPasteboard(name: .drag).changeCount
     private var shelfAway: Date?
@@ -295,13 +304,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !model.shelfCard {
             // Something new on the drag pasteboard with the button down: files are being carried.
             let carrying = pressed && pasteboard.changeCount != idleDrag && pasteboard.types?.contains(.fileURL) == true
-            guard carrying, NSRect(x: s.minX - 2, y: s.midY - 160, width: 120, height: 320).contains(mouse) else { return false }
+            guard carrying, NSRect(x: s.minX - 2, y: dropY - 160, width: 120, height: 320).contains(mouse) else { return false }
             model.shelfShape = true
             model.shelfCard = true
             shelfAway = nil
         }
         let size = ShelfCard.size
-        let inside = NSRect(x: s.minX - 2, y: s.midY - size.height / 2, width: size.width, height: size.height)
+        let inside = NSRect(x: s.minX - 2, y: cardY(size.height) - size.height / 2, width: size.width, height: size.height)
             .insetBy(dx: 0, dy: -20).contains(mouse)
         panel.ignoresMouseEvents = !inside
         if inside || pressed {
@@ -349,13 +358,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The drop follows the pointer's height while it is near. Screen coordinates grow upwards, the view's downwards.
     private func leanDrop() {
         guard model.sidebar, model.barCompact, !model.barOpen else { return }
-        let offset = barScreen.midY - NSEvent.mouseLocation.y
+        let offset = dropY - NSEvent.mouseLocation.y
         let lean = model.barNear && !model.barBrow ? min(Morph.maxBend, max(-Morph.maxBend, offset)) : 0
         if abs(model.barBend - lean) >= 1 { model.barBend = lean }
     }
 
+    /// Height of the drop on the screen.
+    private var dropY: CGFloat { barScreen.midY - model.dropOffset }
+    private func cardY(_ card: CGFloat) -> CGFloat { barScreen.midY - model.cardOffset(card, in: barScreen.height) }
+
+    /// The drop can be carried up and down the edge: press at the very edge, by the drop, and drag. It works
+    /// on the closed drop and on the opened panel alike, so that opening does not have to wait for a press.
+    private func carryDrop(_ event: NSEvent) -> Bool {
+        let mouse = NSEvent.mouseLocation, s = barScreen
+        switch event.type {
+        case .leftMouseDown where !event.modifierFlags.contains(.control):
+            guard model.sidebar, model.barCompact, !model.shelfCard, model.dropAlert == nil, editor?.isVisible != true,
+                  mouse.x <= s.minX + (model.barOpen ? 14 : 40), abs(mouse.y - dropY) <= 75 + abs(model.barBend) else { return false }
+            carried = (mouse.y, model.dropOffset)
+        case .leftMouseDragged:
+            guard let carried else { return false }
+            if abs(mouse.y - carried.mouse) < 3 && !justCarried { break }
+            justCarried = true
+            if model.barOpen { model.barOpen = false; model.barNear = false }
+            model.barBend = 0
+            let room = s.height / 2 - 100
+            let offset = min(room, max(-room, carried.offset + carried.mouse - mouse.y))
+            model.dropOffset = abs(offset) < 12 ? 0 : offset   // the middle catches it
+        case .leftMouseUp:
+            guard carried != nil else { return false }
+            carried = nil
+            UserDefaults.standard.set(Double(model.dropOffset), forKey: "dropOffset")
+        default: return false
+        }
+        return true
+    }
+
     private func checkHover() {
-        guard model.sidebar else { return }
+        guard model.sidebar, carried == nil else { return }
         let mouse = NSEvent.mouseLocation
         if model.shelfShape && !model.shelfCard && model.barCompact && !model.barOpen && !panel.ignoresMouseEvents && model.dropAlert == nil {
             panel.ignoresMouseEvents = true
@@ -368,7 +408,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let alert = model.dropAlert {
             // Only the notification itself takes clicks, and the panel stays closed under it.
             let s = barScreen
-            let card = NSRect(x: s.minX, y: s.midY - alert.size.height / 2, width: alert.size.width, height: alert.size.height)
+            let card = NSRect(x: s.minX, y: cardY(alert.size.height) - alert.size.height / 2, width: alert.size.width, height: alert.size.height)
             panel.ignoresMouseEvents = !(model.dropAlertOut && card.contains(mouse))
             return
         }
@@ -376,16 +416,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if model.barCompact && !model.barOpen {
             // Coming close makes the drop swell; touching it opens the panel.
             let s = barScreen
-            let near = NSRect(x: s.minX - 2, y: s.midY - 120, width: 90, height: 240).contains(mouse)
+            let near = NSRect(x: s.minX - 2, y: dropY - 120, width: 90, height: 240).contains(mouse)
             if model.barNear != near { model.barNear = near }
             leanDrop()
             // The leaning tip can be touched where it is.
             let lean = model.barBend, low = min(-65, -lean - 25), high = max(65, -lean + 25)
-            target = NSRect(x: s.minX, y: s.midY + low, width: 20, height: high - low)
+            target = NSRect(x: s.minX, y: dropY + low, width: 20, height: high - low)
+            // Over the drop the window takes the mouse, so that it can be pressed and carried.
+            panel.ignoresMouseEvents = !target.insetBy(dx: -2, dy: 0).contains(mouse)
         }
         let inside = target.insetBy(dx: -2, dy: 0).contains(mouse)
         let busy = editor?.isVisible == true || reminder?.isVisible == true && model.barOpen
-        if inside && !model.barOpen {
+        if !inside { justCarried = false }
+        if inside && !model.barOpen && !justCarried {
             awaySince = nil
             // The window grows at once; the view slides open inside it.
             let s = barScreen
@@ -767,7 +810,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if model.sidebar && model.barCompact && !model.barOpen {
             // Nothing but the drop is there: come out of it.
             raised = NSRect(x: screen.minX, y: screen.minY, width: Morph.size(swell: 0).width, height: screen.height)
-            button = NSRect(x: screen.minX, y: screen.midY - 28, width: 18, height: 56)
+            button = NSRect(x: screen.minX, y: dropY - 28, width: 18, height: 56)
         }
         w.setFrameOrigin(Self.sideOrigin(panel: raised, button: button, screen: screen, size: size))
         editor = w

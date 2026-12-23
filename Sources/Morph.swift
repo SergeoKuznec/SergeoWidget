@@ -13,6 +13,7 @@ struct Morph: Shape {
     }
 
     static let maxBend: CGFloat = 28
+    var center: CGFloat = 0   // where it sits, below the middle of the edge
     var brow = false      // closed, it is a thin flat tab with soft shoulders, like SergeoStat's bar, not a drop
 
     static func size(swell: CGFloat) -> CGSize { CGSize(width: 18 + 13 * swell, height: 110 + 30 * swell) }
@@ -24,7 +25,9 @@ struct Morph: Shape {
         let w = mix(drop.width, target?.width ?? r.width, smooth(0, 0.8, open))
         let h = mix(drop.height, target?.height ?? r.height, smooth(0.1, 0.9, open))
         let square = smooth(0.3, 1, open)
-        let top = r.midY - h / 2, bottom = r.midY + h / 2, mid = r.midY
+        // The panel takes the whole edge wherever the drop was; a card stays where the drop is.
+        let mid = r.midY + (target == nil ? center * (1 - smooth(0, 0.6, open)) : center)
+        let top = mid - h / 2, bottom = mid + h / 2
         let corner: CGFloat = 18
         // Like water drawn to the pointer: the tip goes all the way. On the edge the side towards the pointer
         // slides nearly as far, so its shoulder keeps its curve; the other side lags and is drawn out behind.

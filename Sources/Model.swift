@@ -86,6 +86,13 @@ final class Model: ObservableObject {
     /// Seconds the opened panel stays after the pointer has left it.
     static let hideDelays: [(String, Double)] = [("At once", 0), ("0.5 s", 0.5), ("1 s", 1), ("2 s", 2)]
     @Published var hideDelay = UserDefaults.standard.object(forKey: "hideDelay") as? Double ?? 0.5 { didSet { UserDefaults.standard.set(hideDelay, forKey: "hideDelay") } }
+    /// How far below the middle of the left edge the closed drop sits, in points; set by dragging it.
+    @Published var dropOffset = CGFloat(UserDefaults.standard.double(forKey: "dropOffset"))
+    /// A card that flows out of the drop stays at its height, but never off the screen.
+    func cardOffset(_ card: CGFloat, in screen: CGFloat) -> CGFloat {
+        let room = max(0, (screen - card) / 2 - 30)
+        return min(room, max(-room, dropOffset))
+    }
     @Published var barBrow = UserDefaults.standard.bool(forKey: "barBrow") { didSet { UserDefaults.standard.set(barBrow, forKey: "barBrow"); barBend = 0 } }
     // The side bar and the drop have two widths of their own; see SidebarView.wide.
     @Published var barWide = UserDefaults.standard.bool(forKey: "barWide") { didSet { UserDefaults.standard.set(barWide, forKey: "barWide") } }

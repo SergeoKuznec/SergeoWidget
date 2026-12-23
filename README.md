@@ -28,7 +28,7 @@ A calendar and countdown panel for the macOS desktop, or a small drop on the lef
 - Three looks (right-click → *Look*):
   - *Desktop widget*: sits on the desktop, drag it where you like.
   - *Side bar*: a narrow strip on the left edge with today's events; opens on hover.
-  - *Side bar compact* (how a fresh install starts): only a drop in the middle of the left edge. It swells when the pointer comes near and leans after it up and down like water, flows out into the panel, and turns into the notification when there is one. *Closed shape* turns the drop into a *Brow*, a thin flat tab like the SergeoStat bar. *Panel width* offers a normal and a wide panel for both, and *Hide after* sets how soon the panel goes away once the pointer leaves: at once, or after 0.5, 1 or 2 seconds.
+  - *Side bar compact* (how a fresh install starts): only a drop in the middle of the left edge. It swells when the pointer comes near and leans after it up and down like water (press at the very edge and drag it to another height), flows out into the panel, and turns into the notification when there is one. *Closed shape* turns the drop into a *Brow*, a thin flat tab like the SergeoStat bar. *Panel width* offers a normal and a wide panel for both, and *Hide after* sets how soon the panel goes away once the pointer leaves: at once, or after 0.5, 1 or 2 seconds.
 
 ## Build and install
 

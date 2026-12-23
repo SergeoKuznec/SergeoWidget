@@ -55,22 +55,26 @@ struct SidebarView: View {
         let alert = model.dropAlert
         let out = model.barOpen || model.dropAlertOut || model.shelfCard
         let card = model.shelfShape && !model.barOpen ? ShelfCard.size : nil
-        let shape = Morph(open: out ? 1 : 0, swell: model.barNear || out ? 1 : 0, target: alert?.size ?? card,
-                          bend: model.barNear && !out ? model.barBend : 0, brow: model.barBrow)
         let target = alert?.size ?? card
+        let center = target.map { model.cardOffset($0.height, in: height) } ?? model.dropOffset
+        let shape = Morph(open: out ? 1 : 0, swell: model.barNear || out ? 1 : 0, target: target,
+                          bend: model.barNear && !out ? model.barBend : 0, center: center, brow: model.barBrow)
         return ZStack(alignment: .leading) {
             // Frosted glass under the opened drop; it follows in once the drop has flowed out.
             if model.panelColor.blurs {
                 Blur(light: model.panelColor.isLight, leading: 0, trailing: 0,
-                     outline: { Morph(open: 1, swell: 1, target: target, brow: model.barBrow).path(in: $0) },
+                     outline: { Morph(open: 1, swell: 1, target: target, center: center, brow: model.barBrow).path(in: $0) },
                      size: CGSize(width: Self.wide, height: height), density: model.panelColor.density)
                     .opacity(out ? 1 : 0)
                     .animation(.easeInOut(duration: 0.3).delay(out ? Self.openTime * 0.55 : 0), value: out)
                     .allowsHitTesting(false)
             }
-            // The closed drop stays solid enough to be found, however see-through the panel is set.
-            shape.fill(out ? ink : model.panelColor.solid.opacity(max(0.6, model.panelOpacity)))
-            shape.stroke(Color.primary.opacity(0.14))
+            // Closed, the drop is never see-through: the slider is for the panel. It has no edge line; a white
+            // one casts a soft shadow instead, so as not to be lost against a white window.
+            let light = model.panelColor.isLight
+            shape.fill(out ? ink : model.panelColor.solid)
+                .shadow(color: .black.opacity(!out && light ? 0.4 : 0), radius: 5)
+            shape.stroke(Color.primary.opacity(out ? 0.14 : 0))
             details
                 .opacity(model.barOpen ? 1 : 0)
                 .animation(.easeInOut(duration: 0.3).delay(model.barOpen ? Self.openTime * 0.5 : 0), value: model.barOpen)
@@ -87,10 +91,11 @@ struct SidebarView: View {
             }
             .offset(x: model.barBrow
                         ? (model.showShelf && !model.shelf.isEmpty ? (model.barNear ? 4.5 : 2) : (model.barNear ? 7.5 : 6))
-                        : (model.barNear ? 9 : 2), y: model.barNear && !out ? model.barBend : 0)
+                        : (model.barNear ? 9 : 2), y: model.dropOffset + (model.barNear && !out ? model.barBend : 0))
             .opacity(out ? 0 : 1)
             if model.shelfShape && !model.barOpen {
                 ShelfCard(model: model) { model.shelfCard = false }
+                    .offset(y: model.cardOffset(ShelfCard.size.height, in: height))
                     .opacity(model.shelfCard ? 1 : 0)
                     .animation(.easeInOut(duration: 0.18).delay(model.shelfCard ? 0.25 : 0), value: model.shelfCard)
                     .allowsHitTesting(model.shelfCard)
@@ -99,6 +104,7 @@ struct SidebarView: View {
                 // The drop itself has become the notification.
                 AlertCard(event: alert.event, width: alert.size.width, accent: accent,
                           countdownDone: alert.countdownDone, bare: true, delay: 0.55, close: closeAlert)
+                    .offset(y: model.cardOffset(alert.size.height, in: height))
                     .opacity(model.dropAlertOut ? 1 : 0)
                     .animation(.easeInOut(duration: 0.18).delay(model.dropAlertOut ? 0.32 : 0), value: model.dropAlertOut)
                     .allowsHitTesting(model.dropAlertOut)
