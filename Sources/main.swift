@@ -459,7 +459,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.shelfShape = false
             model.barOpen = true
             model.barNear = true
-        } else if model.barOpen && !inside && !busy && !model.pinned {
+        } else if model.barOpen && !inside && !busy && !model.pinned && NSEvent.pressedMouseButtons & 1 == 0 {
+            // Not while the button is down: files may be on their way out of the shelf.
             // As long as chosen in the settings.
             guard let since = awaySince else { awaySince = Date(); return }
             guard Date().timeIntervalSince(since) >= model.hideDelay else { return }

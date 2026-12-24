@@ -23,7 +23,7 @@ A calendar and countdown panel for the macOS desktop, or a small drop on the lef
 - Opacity slider in *Settings → Colours*, remembered for each colour.
 - Panel colour (right-click → *Panel colour*): Glass (the default, the same as the SergeoStat bar), the standard dark blue, black, graphite, navy, blue, green, burgundy, purple, and two more glasses.
 - Settings window (the gear next to **+**, or right-click → *Settings…*): all options with square switches; it stays open while you change them.
-- File shelf above the batteries: drop files on it, open the destination, drag the header or the box to move or copy them all there (*Copy* / *Move*). In the drop look, dragging files to the drop brings out just the shelf, without the panel; close it with the cross. With files on it, *Mail* and *AirDrop* send them at once. Switch it off in *Settings → View*.
+- File shelf above the batteries: drop files on it, open the destination, drag the header or the box to move or copy them all there (*Copy* / *Move*). Programs that can only copy (browsers, chats, mail) get a copy even in *Move*, and the files stay on the shelf. In the drop look, dragging files to the drop brings out just the shelf, without the panel; close it with the cross. With files on it, *Mail* and *AirDrop* send them at once. Switch it off in *Settings → View*.
 - Application row: five places above the file shelf, ten with the second row, which appears with the sixth program. Click **+** to choose a program, click its icon to open it. Reorder, add and remove them in *Settings → Apps*, where the icons also come in three sizes.
 - Battery level of the Mac and of connected accessories.
 - The pin under **+** keeps the side panel open until you click it again.

@@ -85,7 +85,8 @@ struct ShelfView: View {
     }
 
     private var dragHandle: some View {
-        ShelfDrag(urls: model.shelf, moves: model.shelfMoves) { model.shelf = [] }
+        ShelfDrag(urls: model.shelf, moves: model.shelfMoves, movedAway: { model.shelf = [] },
+                  tidy: { model.shelf.removeAll { !FileManager.default.fileExists(atPath: $0.path) } })
     }
 
     private func choice(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
@@ -118,6 +119,7 @@ struct ShelfDrag: NSViewRepresentable {
     let urls: [URL]
     let moves: Bool
     let movedAway: () -> Void
+    let tidy: () -> Void
 
     func makeNSView(context: Context) -> ShelfDragView { ShelfDragView() }
 
@@ -125,6 +127,7 @@ struct ShelfDrag: NSViewRepresentable {
         view.urls = urls
         view.moves = moves
         view.movedAway = movedAway
+        view.tidy = tidy
     }
 }
 
@@ -133,6 +136,7 @@ final class ShelfDragView: NSView, NSDraggingSource {
     var urls: [URL] = []
     var moves = false
     var movedAway: () -> Void = {}
+    var tidy: () -> Void = {}
     private var down: NSPoint?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -153,11 +157,19 @@ final class ShelfDragView: NSView, NSDraggingSource {
     }
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
-        moves ? [.move, .generic] : .copy
+        // Most programs (browsers, messengers, mail) only ever copy, and turn down a drag that offers no copy.
+        // Finder still moves on the same disk; to another disk it copies, unless Command is held.
+        moves ? [.move, .copy, .generic] : .copy
     }
 
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
         // Dropped back on the panel itself: nothing has moved.
-        if moves && operation != [] && window?.frame.contains(screenPoint) != true { movedAway() }
+        guard moves, window?.frame.contains(screenPoint) != true else { return }
+        if operation.contains(.move) || operation.contains(.delete) {
+            movedAway()
+        } else if operation.contains(.generic) {
+            // "Generic" does not say what was done: take off only the files that are no longer there.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [tidy] in tidy() }
+        }
     }
 }
