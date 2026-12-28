@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Places for the programs one starts often: a small dock inside the panel. Five in a row; the second row
-/// appears with the sixth program. Programs are removed only in the settings, so no stray click loses one.
+/// appears with the sixth program, the third as soon as two rows are full. Programs are removed only in the settings, so no stray click loses one.
 struct AppsRow: View {
     @ObservedObject var model: Model
     var add: () -> Void = {}
@@ -10,8 +10,8 @@ struct AppsRow: View {
     @State private var size: CGFloat = 1
     @State private var lift: CGFloat = 0
     @State private var hovered: Int?   // the icon under the pointer
-    static let perRow = 5, places = 10
-    static func rows(_ count: Int) -> Int { count > perRow ? 2 : 1 }
+    static let perRow = 5, places = 15
+    static func rows(_ count: Int) -> Int { count >= 2 * perRow ? 3 : count > perRow ? 2 : 1 }
 
     var body: some View {
         VStack(spacing: 4) {

@@ -181,7 +181,7 @@ struct SettingsView: View {
         if model.apps.count < AppsRow.places {
             chip("+ Add application", on: false, action: addApp)
         }
-        Text("The second row appears with the sixth program.").font(.system(size: 11)).opacity(PanelColor.faded(0.5))
+        Text("The second row appears with the sixth program, the third when both are full.").font(.system(size: 11)).opacity(PanelColor.faded(0.5))
     }
 
     private func small(_ icon: String, enabled: Bool, action: @escaping () -> Void) -> some View {

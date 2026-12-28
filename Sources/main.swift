@@ -299,6 +299,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let screen = panel.screen?.visibleFrame {
             let savedX = UserDefaults.standard.object(forKey: "x") as? Double ?? f.origin.x
             f.origin.x = max(screen.minX, min(savedX, screen.maxX - size.width))
+            // Grown past the bottom of the screen, it moves up, and back to its place when it shrinks.
+            let savedTop = (UserDefaults.standard.object(forKey: "y") as? Double).map { $0 + Model.lift } ?? f.maxY
+            f.origin.y = max(screen.minY, savedTop - size.height)
         }
         panel.setFrame(f, display: true)
     }
